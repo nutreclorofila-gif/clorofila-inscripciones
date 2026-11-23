@@ -704,6 +704,15 @@ console.log('\n--- Solapa Grupos (Eventos y empresas) ---');
   const conMonto = cargarUI(Object.assign({}, conGrupos, { alertas: [{ nivel: 'alta', tipo: 'recordatorio', clave: 'k1', texto: 'CUOTA ATRASADA: Fulana Prueba debe la 3 ($4.800) — era para el 15/10, ¿se hizo?', detalle: 'x' }] })).vistaInicio();
   if (!/\$/.test(conMonto) && /Fulana Prueba debe la 3/.test(conMonto)) console.log('  ok    un recordatorio con monto no muestra la plata en Pendientes de Inicio');
   else { fallas++; console.log('  FALLA plata en Pendientes: ' + (conMonto.match(/[^>]*\$[^<]*/g) || []).join(' | ')); }
+  // 23/11: «Google Ads suspendido (US$ 5,44)» salía «(USun monto)» y «$U 10.000» quedaba a la vista.
+  corridos++;
+  const otrasMonedas = cargarUI(Object.assign({}, conGrupos, { alertas: [
+    { nivel: 'alta', tipo: 'recordatorio', clave: 'k2', texto: 'Google Ads suspendido por pago vencido (US$ 5,44): pagar para reactivar — HOY', detalle: 'x' },
+    { nivel: 'alta', tipo: 'recordatorio', clave: 'k3', texto: 'Meta Ads: se está por alcanzar el límite de $U 10.000 — HOY', detalle: 'x' },
+    { nivel: 'alta', tipo: 'recordatorio', clave: 'k4', texto: 'Cobrar a Mengana Prueba U$S 20 del brunch — HOY', detalle: 'x' }] })).vistaInicio();
+  if (!/\$|USun|U\$S|\d+,\d\d|10\.000/.test(otrasMonedas) && /Google Ads suspendido por pago vencido: pagar/.test(otrasMonedas) && /límite de un monto/.test(otrasMonedas) && /Mengana Prueba un monto del brunch/.test(otrasMonedas)) {
+    console.log('  ok    US$, $U y U$S tampoco muestran la plata en Pendientes de Inicio');
+  } else { fallas++; console.log('  FALLA otras monedas en Pendientes: ' + (otrasMonedas.match(/(?:Google Ads|Meta Ads|Cobrar)[^<]*/g) || []).join(' | ')); }
   corridos++;
   const muchas = cargarUI(Object.assign({}, conGrupos, { eventos: [], ediciones: [3, 5, 8, 20, 40].map((d, i) =>
     Object.assign({}, molde, { id: 'ed-' + i, subtitulo: 'Fecha' + d, edicion: 'Fecha' + d, titulo: 'Fecha' + d, inicio: enDias(d).toISOString(), fecha: enDias(d).toISOString(), vigente: true })) }));
@@ -991,7 +1000,10 @@ else { fallas++; console.log('  FALLA recibirEstado aparece ' + cuantos + ' vece
   const { cargar } = require('./cargar.js');
   const G = cargar();
   const H = ['nombre','email','celular','actividad','horario','medio','comprobante','monto','verif','fecha','Edición','', 'Alergias'];
-  const ED = 'Taller de tapeo — 20/11/2026';
+  // Fecha relativa a hoy: con el 20/11 fijo, la prueba se rompió cuando esa fecha pasó (23/11).
+  const enCinco = new Date(); enCinco.setDate(enCinco.getDate() + 5);
+  const dd = (n) => String(n).padStart(2, '0');
+  const ED = 'Taller de tapeo — ' + dd(enCinco.getDate()) + '/' + dd(enCinco.getMonth() + 1) + '/' + enCinco.getFullYear();
   const crudo = {
     panelValores: [['Actividad','Edición','Cupo','Anotados','Quedan','Estado'], ['Taller de tapeo', ED, '12', '2', '10', 'Abierto']],
     panelFormulas: [['','','','','',''], ['','','',"=COUNTIF('Inscriptos Noviembre 2026'!K:K;B2)",'','']],
@@ -1000,7 +1012,7 @@ else { fallas++; console.log('  FALLA recibirEstado aparece ' + cuantos + ' vece
       ['Otra Prueba', 'o@ejemplo.com', '', 'Taller de tapeo', '', 'Tikzet', 'Tikzet - Pago aprobado', '2600', '', '01/11/2026', ED, '', 'No sé']] },
     extras: {}
   };
-  const est = JSON.parse(JSON.stringify(G.paraElTelefono(G.construirEstado(crudo, new Date(2026, 10, 1, 10)))));
+  const est = JSON.parse(JSON.stringify(G.paraElTelefono(G.construirEstado(crudo, new Date()))));
   const ui = cargarUI(est);
   const c = ui.vistaInicio(), a = ui.vistaAlertas();
   [

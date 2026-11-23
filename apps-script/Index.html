@@ -1064,7 +1064,7 @@
           ? ' anotado que no ocupa cupo' : ' anotados que no ocupan cupo') + ' (anulados, duplicados)</summary>' +
         DATOS.fueraDeCupo.map(function (f) {
           return '<div class="persona"><div class="quien"><div class="nom">' + esc(f.nombre) +
-            '</div><div class="sub">' + esc(f.edicion) + '</div></div></div>';
+            '</div><div class="sub">' + esc(sinMontos(f.edicion)) + '</div></div></div>';
         }).join('') + '</details>';
     }
     // La lista de espera que no se pudo atar a una fecha ("tapeo octubre" con
@@ -1559,8 +1559,10 @@
    * Un recordatorio escrito «debe la 3 ($4.800)» salía en Pendientes como «($…)» (17/11):
    * sin el monto se lee mejor. El monto queda en Alertas, al abrirlo.
    */
+  // 23/11: también «US$ 5,44», «U$S 20» y «$U 10.000» (antes salía «USun monto»).
+  var MONTO = '(?:U\\$S|US\\$|\\$U|\\$)\\s?(?:[\\d.,]+|…)';
   function sinMontos(t) {
-    return String(t || '').replace(/\s*\(\s*\$\s?(?:[\d.,]+|…)\s*\)/g, '').replace(/\$\s?(?:[\d.,]+|…)/g, 'un monto');
+    return String(t || '').replace(new RegExp('\\s*\\(\\s*' + MONTO + '\\s*\\)', 'g'), '').replace(new RegExp(MONTO, 'g'), 'un monto');
   }
 
   /** «el 27/10 a las 19:00» → «27/10 19:00»; «día a confirmar» → «sin día». */
