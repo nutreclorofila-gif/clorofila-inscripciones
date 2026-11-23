@@ -9,3 +9,4 @@ local/Codigo-con-pin.gs
 node_modules/
 .clasp.json
 .clasprc.json
+local/chequeo-vivo.js
