@@ -667,6 +667,8 @@ const MUTACIONES = [
    "  }).filter(function (e) {\n    return e.titulo !== '';\n  }).sort(", "  }).filter(function (e) {\n    return true;\n  }).sort("],
   ['la agenda pone los de todo el día al final', CODIGO,
    'if (a.todoElDia !== b.todoElDia) return a.todoElDia ? -1 : 1;', 'if (a.todoElDia !== b.todoElDia) return a.todoElDia ? 1 : -1;'],
+  ['una agenda guardada de otro día se muestra como la de hoy', INDEX,
+   "leido.toDateString() !== ahora.toDateString()", "false"],
   ['la agenda muestra los montos de los títulos', INDEX,
    "'<span class=\"ag-t\">' + esc(sinMontos(x.t)) + '</span></div>';", "'<span class=\"ag-t\">' + esc(x.t) + '</span></div>';"],
   ['la agenda de la página pone los de todo el día al final', INDEX,

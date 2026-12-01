@@ -1145,6 +1145,17 @@ console.log('\n--- Hoy: la agenda del día ---');
   const vacia = inicio({ eventos: [] }, { visitas: [], recordatoriosHoy: [] });
   chequear('sin nada para hoy dice «Nada agendado para hoy»', /Nada agendado para hoy/.test(vacia) && filas(vacia) === 0 && !/No pude leer/.test(vacia), '');
 
+  // Lo guardado de otro día no se muestra como la agenda de hoy.
+  {
+    const e = conAgenda({ eventos: [ev('Clase de prueba', false, '19:00')] }, { visitas: [], recordatoriosHoy: [] });
+    const ayer = new Date(AHORA); ayer.setDate(ayer.getDate() - 1);
+    e.hoy = ayer.toISOString();
+    const vieja = cargarUI(e).vistaInicio();
+    chequear('una agenda guardada de ayer no se muestra como la de hoy: dice de qué día es y pide Actualizar',
+      !/Clase de prueba/.test(vieja) && new RegExp('Lo guardado es del ' + ayer.getDate() + '/' + (ayer.getMonth() + 1) + '\\.').test(vieja) &&
+      /Tocá Actualizar/.test(vieja) && vieja.indexOf('>' + titulo + '<') !== -1, vieja.slice(0, 200));
+  }
+
   // Los datos que el teléfono tenía guardados de antes no traen agenda ni hoyEnElEstudio.
   let sinAgenda = '', fallo = '';
   try { sinAgenda = inicio(undefined, undefined); } catch (e) { fallo = e.message; }

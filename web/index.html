@@ -1044,7 +1044,16 @@
     }).join('');
     // Con el calendario sin leer no se dice «nada agendado»: no se sabe.
     if (!items.length && !ag.error) cuerpo = '<div class="ag-nada">Nada agendado para hoy</div>';
-    return '<div class="agenda"><h2 class="agenda-tit">' + esc(tituloDeHoy(new Date())) + '</h2>' + cuerpo +
+    // Lo guardado en el teléfono puede ser de otro día (sin señal, hasta tres
+    // días). Bajo «Hoy, …» se habría visto la agenda de ayer como si fuera la de
+    // hoy: en ese caso no se muestra, y se dice de qué día es.
+    var leido = DATOS.hoy ? new Date(DATOS.hoy) : null, ahora = new Date();
+    if (leido && !isNaN(leido) && leido.toDateString() !== ahora.toDateString()) {
+      return '<div class="agenda"><h2 class="agenda-tit">' + esc(tituloDeHoy(ahora)) + '</h2>' +
+             '<div class="ag-error">Lo guardado es del ' + leido.getDate() + '/' + (leido.getMonth() + 1) +
+             '. Tocá Actualizar para ver la agenda de hoy.</div></div>';
+    }
+    return '<div class="agenda"><h2 class="agenda-tit">' + esc(tituloDeHoy(ahora)) + '</h2>' + cuerpo +
            (ag.error ? '<div class="ag-error">No pude leer el calendario</div>' : '') + '</div>';
   }
 
