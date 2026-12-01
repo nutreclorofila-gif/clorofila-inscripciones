@@ -490,6 +490,154 @@ const JERGA = /Unexpected|JSON|token|Load failed|Failed to fetch|NetworkError|Ab
       !!guardado.api.ver().DATOS && enLasCuatro(guardado), guardado.panel().slice(0, 200));
   }
 
+  console.log('\n--- Tareas: ✓, «Hecho · Deshacer» y los 6 segundos ---');
+  // El ✓ de Tareas no manda nada al tocarlo: el renglón se va, aparece «Hecho · Deshacer»
+  // y a los 6 segundos recién se avisa al servidor. Esto prueba el flujo entero con la
+  // página real, un teléfono de mentira y relojes a mano: si se manda antes de tiempo,
+  // Deshacer no puede cumplir lo que promete. Nombres inventados, fechas relativas a hoy.
+  {
+    const hoy0 = new Date(); hoy0.setHours(0, 0, 0, 0);
+    const dma = (n) => { const d = new Date(hoy0.getFullYear(), hoy0.getMonth(), hoy0.getDate() + n); return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear(); };
+    const crudoT = (filas) => ({
+      panelValores: [['Actividad', 'Edición', 'Cupo', 'Anotados', 'Quedan', 'Estado'], ['Taller de prueba', 'Taller de prueba — 20/12/2099', '10', '0', '10', 'Abierto']],
+      panelFormulas: [['', '', '', '', '', ''], ['', '', '', "=COUNTIF('Inscriptos Prueba'!K:K;B2)", '', '']],
+      hojas: { 'Inscriptos Prueba': [['nombre', 'email', 'celular', 'actividad', 'horario', 'medio', 'comprobante', 'monto', 'verif', 'fecha', 'Edición']] },
+      extras: { Recordatorios: [['Qué', 'Para cuándo', 'Hora', 'Detalle', 'Estado', 'Quién lo cargó', 'Cargado el']].concat(filas) }
+    });
+    const estadoCon = (filas, todo) => {
+      const e = JSON.parse(JSON.stringify(G.paraElTelefono(G.construirEstado(crudoT(filas), new Date()))));
+      e.todo = todo; e.agenda = { eventos: [] };
+      return e;
+    };
+    const FILAS = [['Llamar a Mengana Prueba', dma(0), '10:00', '', 'Pendiente', '', ''], ['Pedir verduras a Fulano Test', dma(1), '', '', 'Pendiente', '', '']];
+    const TODO = { tareas: [{ id: 'AAMkAGI2prueba01', titulo: 'Renovar el seguro de prueba', vence: dma(-2), importance: 'normal' }] };
+    const CON = estadoCon(FILAS, TODO);
+    const SIN_LLAMAR = estadoCon(FILAS.slice(1), TODO);
+    const SIN_TODO = estadoCon(FILAS, { tareas: [] });
+    const KEY = 'r|2|llamar a mengana prueba';
+    const toque = (sel, dataset) => ({ closest: (q) => (q === sel ? { dataset } : null) });
+    const tildeLlamar = () => toque('[data-hecho]', { tipo: 'recordatorio', fila: '2', titulo: 'Llamar a Mengana Prueba' });
+    const tildeTodo = () => toque('[data-hecho]', { tipo: 'todo', id: 'AAMkAGI2prueba01', titulo: 'Renovar el seguro de prueba' });
+    const hecho = (t, tilde) => t.nodo('panel').disparar('click', { target: tilde });
+    const deshacer = (t, k) => t.nodo('avisoTareas').disparar('click', { target: toque('[data-deshacer]', { deshacer: k }) });
+    const cuerpoDe = (p) => JSON.parse(p.opciones.body);
+    const abrirTareas = async (respuestas) => {
+      const t = montar({ pin: PIN, respuestas: [R.json({ ok: true, estado: CON })].concat(respuestas || []) });
+      await asentar();
+      t.api.solapa('tareas');
+      return t;
+    };
+
+    {
+      const t = await abrirTareas();
+      caso('Tareas muestra el recordatorio y el To Do con su ✓', /Llamar a Mengana Prueba/.test(t.todo()) && /Renovar el seguro de prueba/.test(t.todo()) && (t.todo().match(/class="tilde"/g) || []).length === 3, t.panel());
+      hecho(t, tildeLlamar());
+      caso('al tocar ✓ el renglón se va y no se mandó NADA (solo el pedido de abrir la app)',
+        !/Llamar a Mengana Prueba/.test(t.todo()) && t.pedidos.length === 1, t.pedidos.length);
+      caso('abajo aparece «Hecho» con el botón Deshacer', /Hecho/.test(t.nodo('avisoTareas').innerHTML) && /data-deshacer/.test(t.nodo('avisoTareas').innerHTML), t.nodo('avisoTareas').innerHTML);
+      t.pasar(5999);
+      await asentar();
+      caso('a los 5,9 segundos todavía no se mandó nada', t.pedidos.length === 1, t.pedidos.length);
+      deshacer(t, KEY);
+      caso('Deshacer antes de los 6 segundos devuelve el renglón y el aviso se va',
+        /Llamar a Mengana Prueba/.test(t.todo()) && t.nodo('avisoTareas').innerHTML === '', t.nodo('avisoTareas').innerHTML);
+      t.pasar(10 * 60 * 1000);
+      await asentar();
+      caso('y pasado el tiempo tampoco se manda nada: no hay nada que revertir', t.pedidos.length === 1, t.pedidos.length);
+    }
+    {
+      const t = await abrirTareas([R.json({ ok: true, estado: SIN_LLAMAR })]);
+      hecho(t, tildeLlamar());
+      t.pasar(6000);
+      await asentar();
+      const p = t.pedidos[1];
+      caso('a los 6 segundos sale UN pedido POST con la acción, la fila y la clave',
+        t.pedidos.length === 2 && p.opciones.method === 'POST' && cuerpoDe(p).accion === 'hecho' && cuerpoDe(p).tipo === 'recordatorio' &&
+        cuerpoDe(p).fila === 2 && cuerpoDe(p).clave === 'llamar a mengana prueba' && cuerpoDe(p).pin === PIN, p && p.opciones.body);
+      caso('el POST va con el PIN dentro del cuerpo, no en la dirección', !/pin=/.test(p.url), p.url);
+      caso('si el servidor dice que sí, el renglón no vuelve y el aviso se va',
+        !/Llamar a Mengana Prueba/.test(t.todo()) && /Pedir verduras a Fulano Test/.test(t.todo()) && t.nodo('avisoTareas').innerHTML === '', t.nodo('avisoTareas').innerHTML + ' / ' + t.panel());
+    }
+    {
+      const control = {};
+      const colgada = () => new Promise((res) => { control.soltar = (estado) => res({ ok: true, status: 200, text: () => Promise.resolve(JSON.stringify({ ok: true, estado })) }); });
+      const t = await abrirTareas([colgada, R.json({ ok: true, estado: CON })]);
+      hecho(t, tildeLlamar());
+      t.pasar(6000);
+      await asentar();
+      deshacer(t, KEY);
+      caso('Deshacer con el pedido ya en camino no manda «reabrir» todavía: espera a que conteste', t.pedidos.length === 2 && cuerpoDe(t.pedidos[1]).accion === 'hecho', t.pedidos.length);
+      control.soltar(SIN_LLAMAR);
+      await asentar();
+      caso('cuando contesta, se manda «reabrir» con la misma fila y clave',
+        t.pedidos.length === 3 && cuerpoDe(t.pedidos[2]).accion === 'reabrir' && cuerpoDe(t.pedidos[2]).fila === 2 && cuerpoDe(t.pedidos[2]).clave === 'llamar a mengana prueba', t.pedidos.length);
+      caso('y el renglón vuelve, con el aviso ya cerrado', /Llamar a Mengana Prueba/.test(t.todo()) && t.nodo('avisoTareas').innerHTML === '', t.nodo('avisoTareas').innerHTML);
+    }
+    {
+      const t = await abrirTareas([R.error('Ese recordatorio cambió en la planilla; tocá Actualizar')]);
+      hecho(t, tildeLlamar());
+      t.pasar(6000);
+      await asentar();
+      caso('si el servidor dice que no, el renglón vuelve y se muestra el error',
+        /Llamar a Mengana Prueba/.test(t.todo()) && /Ese recordatorio cambió en la planilla/.test(t.nodo('avisoTareas').innerHTML) && /role="alert"/.test(t.nodo('avisoTareas').innerHTML), t.nodo('avisoTareas').innerHTML);
+      caso('un error del servidor no borra el PIN ni cierra la app', t.almacen.clorofila_pin === PIN && t.abierta(), t.almacen);
+    }
+    {
+      const t = await abrirTareas([R.sinRed()]);
+      hecho(t, tildeLlamar());
+      t.pasar(6000);
+      await asentar();
+      caso('sin señal el renglón vuelve y el error está en castellano, sin inglés',
+        /Llamar a Mengana Prueba/.test(t.todo()) && /Google|señal/.test(t.nodo('avisoTareas').innerHTML) && !JERGA.test(t.nodo('avisoTareas').innerHTML), t.nodo('avisoTareas').innerHTML);
+    }
+    {
+      const t = await abrirTareas([R.json({ ok: true, estado: SIN_TODO })]);
+      hecho(t, tildeTodo());
+      caso('un ✓ del To Do también espera: no se manda al tocarlo', t.pedidos.length === 1 && !/Renovar el seguro/.test(t.todo()), t.pedidos.length);
+      t.pasar(6000);
+      await asentar();
+      caso('y a los 6 segundos manda la acción con el id de la tarea',
+        t.pedidos.length === 2 && cuerpoDe(t.pedidos[1]).accion === 'hecho' && cuerpoDe(t.pedidos[1]).tipo === 'todo' && cuerpoDe(t.pedidos[1]).id === 'AAMkAGI2prueba01' && !('fila' in cuerpoDe(t.pedidos[1])), t.pedidos[1] && t.pedidos[1].opciones.body);
+    }
+    {
+      const t = await abrirTareas([R.json({ ok: true, estado: SIN_LLAMAR })]);
+      hecho(t, tildeLlamar());
+      hecho(t, tildeLlamar());
+      t.pasar(6000);
+      await asentar();
+      caso('tocar dos veces el mismo ✓ manda un solo pedido', t.pedidos.length === 2, t.pedidos.length);
+    }
+    {
+      // Tachar, Deshacer y volver a tachar el mismo renglón: la cuenta vieja no puede
+      // seguir viva y mandar el pedido por su cuenta (o mandarlo dos veces).
+      const t = await abrirTareas([R.json({ ok: true, estado: SIN_LLAMAR })]);
+      hecho(t, tildeLlamar());
+      deshacer(t, KEY);
+      hecho(t, tildeLlamar());
+      t.pasar(6000);
+      await asentar();
+      caso('tachar, deshacer y volver a tachar manda un solo pedido, no uno por cada toque', t.pedidos.length === 2, t.pedidos.length);
+    }
+    {
+      const t = await abrirTareas([R.json({ ok: true, estado: SIN_LLAMAR })]);
+      hecho(t, tildeLlamar());
+      t.nodo('btnSalir').disparar('click');
+      t.pasar(10 * 60 * 1000);
+      await asentar();
+      caso('si toca Salir mientras espera, no se manda nada', t.pedidos.length === 1 && t.nodo('avisoTareas').innerHTML === '', t.pedidos.length);
+    }
+    {
+      const t = montar({ pin: PIN, respuestas: [R.json({ ok: true, estado: CON })] });
+      await asentar();
+      const hoyPantalla = t.todo();
+      caso('Hoy muestra el renglón «3 tareas pendientes ›» y no la tarjeta Pendientes',
+        /3 tareas pendientes/.test(hoyPantalla) && !/>Pendientes</.test(hoyPantalla) && !/class="pend/.test(hoyPantalla), t.panel().slice(0, 300));
+      hecho(t, tildeLlamar());
+      caso('al tachar una, el renglón de Hoy y el globo de Tareas cuentan una menos al instante',
+        /2 tareas pendientes/.test(t.todo()) && /Tareas<span class="globo"[^>]*>2</.test(t.nodo('solapas').innerHTML), t.nodo('solapas').innerHTML);
+    }
+  }
+
   console.log('\n--- Los colores ---');
   {
     // Una variable que no existe no da error: el color se hereda sin avisar.

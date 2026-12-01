@@ -80,13 +80,13 @@
   .refrescar[disabled] { opacity: 0.5; }
 
   /* --- solapas --- */
-  /* Seis solapas desde que está Inicio (14/11): con más relleno, «Alertas» quedaba
-     cortada en un celular de 375 px. Medido: entran con 5 px a los costados y 3 entre ellas. */
+  /* Siete solapas desde que está Tareas (2/12). En un celular de 375 px ya no entran
+     todas: la tira se desplaza hacia el costado (y la solapa tocada se centra). */
   nav { display: flex; gap: 3px; margin: 12px 0 16px; overflow-x: auto; scrollbar-width: none; }
   nav::-webkit-scrollbar { display: none; }
   .solapa {
     flex: 1 0 auto; border: none; background: var(--crema); color: var(--texto);
-    border-radius: 999px; padding: 9px 5px; font: inherit; font-size: 14px; cursor: pointer;
+    border-radius: 999px; padding: 9px 5px; font: inherit; font-size: 13px; cursor: pointer;
     min-height: 44px;
   }
   .solapa[aria-selected="true"] { background: var(--verde); color: var(--fondo); font-weight: 600; }
@@ -167,25 +167,36 @@
   .aviso .q { font-size: 15px; font-weight: 600; }
   .aviso.nuevo { border-color: var(--verde); }
   .aviso .p { font-size: 13px; color: var(--tenue); margin-top: 3px; }
-  /* Pendientes de la portada: una tarjeta chica, renglones de una línea. */
-  .pend { background: var(--papel); border: 1px solid var(--linea); border-radius: 14px;
-          padding: 8px 12px 6px; margin-bottom: 12px; cursor: pointer; }
-  .pend-cab { display: flex; justify-content: space-between; align-items: center;
-              font-size: 13px; font-weight: 600; margin-bottom: 2px; }
-  .pend-n { background: var(--rojo); color: var(--papel); border-radius: 999px; font-size: 12px;
-            min-width: 20px; text-align: center; padding: 1px 6px; }
-  .pend-fila { display: flex; align-items: center; gap: 7px; font-size: 13px; padding: 3px 0;
-               border-top: 1px solid var(--linea); }
-  .pend-fila:first-of-type { border-top: 0; }
-  .punto { width: 7px; height: 7px; border-radius: 50%; background: var(--tenue); flex: none; }
-  .punto.alta { background: var(--rojo); }
-  .pend-t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .pend-c { font-size: 12px; color: var(--tenue); flex: none; }
-  .pend-pie { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--tenue); padding-top: 6px; }
-  /* «Ver todo» y «Ver todos los cupos»: botones de verdad, no texto gris (Leo, 14/11:
-     «mejorá los botones, ver todo por ejemplo»). */
-  .boton-ir { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px;
-              background: var(--verde-fondo); color: var(--verde); font-size: 14px; font-weight: 600; flex: none; }
+  /* Tareas: recordatorios de la planilla y To Do, cada uno con su ✓ (2/12). El botón
+     mide 48 px: se toca con el pulgar y al lado hay otros renglones. */
+  .tarea { display: flex; align-items: center; gap: 10px; background: var(--papel); border: 1px solid var(--linea);
+           border-radius: 12px; padding: 4px 6px 4px 12px; margin-bottom: 6px; min-height: 56px; }
+  .tarea-t { flex: 1; min-width: 0; font-size: 15px; overflow-wrap: anywhere; }
+  .tarea-d { display: block; font-size: 12px; color: var(--tenue); margin-top: 1px; }
+  .tarea-d.ya { color: var(--rojo); font-weight: 600; }
+  .tarea-d .imp { color: var(--ambar); font-weight: 600; }
+  .tilde { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--linea);
+           background: var(--verde-fondo); color: var(--verde); font: inherit; font-size: 22px; font-weight: 700;
+           line-height: 1; cursor: pointer; padding: 0; }
+  .tilde:active { transform: scale(0.92); }
+  .tarea-nada { color: var(--tenue); font-size: 14px; padding: 4px 2px 8px; }
+  .tarea-mal { color: var(--rojo); font-size: 13px; padding: 2px 2px 8px; }
+  /* El renglón de Hoy que lleva a Tareas: chico, bajo la agenda. */
+  .ir-tareas { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px;
+               margin: -4px 0 10px; padding: 0 4px 0 2px; background: none; border: none; font: inherit;
+               font-size: 14px; color: var(--verde); font-weight: 600; text-align: left; cursor: pointer; }
+  /* «Hecho · Deshacer»: abajo de todo, afuera del panel (el panel se repinta). */
+  .avisos-tareas { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; max-width: 520px; margin: 0 auto;
+                   padding: 0 14px calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column;
+                   gap: 6px; pointer-events: none; }
+  .toast { pointer-events: auto; display: flex; align-items: center; gap: 10px; min-height: 52px;
+           padding: 4px 6px 4px 14px; border-radius: 12px; background: var(--verde); color: var(--fondo);
+           font-size: 15px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25); }
+  .toast span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .toast span small { font-size: 12px; opacity: 0.85; }
+  .toast button { min-height: 44px; min-width: 44px; padding: 0 12px; background: none; border: none; color: inherit;
+                  font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .toast.error { background: var(--rojo); color: var(--papel); }
   /* Agenda de Hoy: calendario, visitas y recordatorios del día, una lista corta. */
   .agenda { background: var(--papel); border: 1px solid var(--linea); border-radius: 14px;
             padding: 10px 12px 6px; margin-bottom: 12px; }
@@ -272,11 +283,11 @@
     font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
   }
   /* Todos los botones se hunden un poco al tocarlos: se nota que respondieron. */
-  .solapa, .refrescar, .responder, .copiar, .contacto a, .contacto button, .prox, .ver-cupos, .pend, .puerta button {
+  .solapa, .refrescar, .responder, .copiar, .contacto a, .contacto button, .prox, .ver-cupos, .tilde, .puerta button {
     transition-property: transform, background-color, opacity; transition-duration: 120ms; transition-timing-function: ease-out;
   }
   .solapa:active, .responder:active, .copiar:active, .contacto a:active, .contacto button:active,
-  .prox:active, .ver-cupos:active, .pend:active, .puerta button:active { transform: scale(0.97); }
+  .prox:active, .ver-cupos:active, .tilde:active, .puerta button:active { transform: scale(0.97); }
   .solapa:focus-visible, .refrescar:focus-visible, .responder:focus-visible, .copiar:focus-visible,
   .prox:focus-visible, .ver-cupos:focus-visible, .cabeza:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
   .veces {
@@ -325,6 +336,7 @@
   <nav id="solapas" role="tablist"></nav>
   <main id="panel"></main>
 </div>
+<div id="avisoTareas" class="avisos-tareas" role="status" aria-live="polite"></div>
 
 <script>
   var DATOS = null;
@@ -351,7 +363,7 @@
    * igual a FORMA_ESTADO de Codigo.gs (verificar.sh lo controla) y se suben
    * juntas. Si el servidor manda otra, avisoDeVersion() lo dice en pantalla.
    */
-  var FORMA_ESPERADA = 5;
+  var FORMA_ESPERADA = 6;
 
   /** Después de esto, lo guardado no se muestra más y hay que buscar de nuevo. */
   var VIDA_CACHE = 3 * 24 * 60 * 60 * 1000;   // 3 días
@@ -847,20 +859,27 @@
   function pintarSolapas() {
     var altas = DATOS.resumen.alertasAltas;
     var total = DATOS.resumen.alertasTotal;
+    // El cuarto valor: si el globo va en rojo. En Alertas, cuando hay altas; en Tareas,
+    // cuando hay algo atrasado. Si no, dorado.
     var defs = [
-      ['inicio', 'Hoy', 0],
-      ['cupos', 'Cupos', 0],
-      ['plata', 'Plata', 0],
-      ['gente', 'Gente', 0],
-      ['grupos', 'Grupos', 0],
-      ['alertas', 'Alertas', total]
+      ['inicio', 'Hoy', 0, false],
+      ['tareas', 'Tareas', cantidadDeTareas(), hayTareasAtrasadas()],
+      ['cupos', 'Cupos', 0, false],
+      ['plata', 'Plata', 0, false],
+      ['gente', 'Gente', 0, false],
+      ['grupos', 'Grupos', 0, false],
+      ['alertas', 'Alertas', total, !!altas]
     ];
     document.getElementById('solapas').innerHTML = defs.map(function (d) {
       return '<button class="solapa" role="tab" data-solapa="' + d[0] + '" aria-selected="' +
         (SOLAPA === d[0]) + '">' + d[1] +
-        (d[2] ? '<span class="globo"' + (altas ? '' : ' style="background:var(--dorado)"') + '>' + d[2] + '</span>' : '') +
+        (d[2] ? '<span class="globo"' + (d[3] ? '' : ' style="background:var(--dorado)"') + '>' + d[2] + '</span>' : '') +
         '</button>';
     }).join('');
+    // La tira se rehace entera y vuelve al principio: con siete solapas la tocada
+    // puede quedar fuera de la pantalla. (block: nearest para no mover la página.)
+    var elegida = document.querySelector('.solapa[aria-selected="true"]');
+    if (elegida && elegida.scrollIntoView) elegida.scrollIntoView({ inline: 'center', block: 'nearest' });
   }
 
   /**
@@ -943,6 +962,7 @@
     // atrás parecían de ahora. El de versiones distintas, por lo mismo.
     var viejo = avisoDeCache() + avisoDeVersion();
     if (SOLAPA === 'inicio') p.innerHTML = viejo + avisoDeNovedades() + vistaInicio();
+    else if (SOLAPA === 'tareas') p.innerHTML = viejo + vistaTareas();
     else if (SOLAPA === 'cupos') p.innerHTML = viejo + vistaCupos();
     else if (SOLAPA === 'plata') p.innerHTML = viejo + vistaPlata();
     else if (SOLAPA === 'grupos') p.innerHTML = viejo + vistaGrupos();
@@ -976,10 +996,11 @@
    */
   var DIAS_PROXIMAS = 14, MINIMO_PROXIMAS = 3;
   function vistaInicio() {
-    // Los recordatorios van juntos en UNA tarjeta compacta (solo el título): el
-    // 5/10 hubo 12 alertas altas y la portada era una pared roja.
+    // Los recordatorios cargados a mano ya no van acá: el 5/10 hubo 12 alertas altas
+    // y la portada era una pared roja; desde el 2/12 tienen su pantalla, Tareas, y
+    // acá queda solo la cantidad.
     var urgentes = DATOS.alertas.filter(function (a) { return a.nivel === 'alta' && !esCargada(a); });
-    var html = tarjetaAgenda() + tarjetaPendientes() + urgentes.map(avisoSinPlata).join('');
+    var html = tarjetaAgenda() + renglonDeTareas() + urgentes.map(avisoSinPlata).join('');
     var prox = proximasFechas();
     html += '<div class="seccion">Próximas fechas</div>' + (prox.length
       ? prox.map(filaProxima).join('')
@@ -1027,6 +1048,10 @@
     });
     (est.recordatoriosHoy || []).forEach(function (r) {
       items.push({ todoElDia: false, min: minutosDeHora(r.hora), hora: r.hora || '', fin: '', t: r.que || '' });
+    });
+    // Las tareas del To Do que vencen hoy no tienen hora: van al final.
+    todoDeHoy().forEach(function (t) {
+      items.push({ todoElDia: false, min: null, hora: '', fin: '', t: t.titulo });
     });
     items.forEach(function (x, i) { x.orden = i; });
     items.sort(function (a, b) {
@@ -1612,40 +1637,6 @@
   }
 
   /**
-   * Portada: UNA tarjeta chica, "Pendientes", con a lo sumo 4 renglones de una
-   * línea (lo que viene a pagar y lo de hoy, primero) y el resto como cantidad.
-   * Leo, 5/10: «siguen grandes los carteles». El detalle está en Alertas.
-   */
-  var RENGLONES_PORTADA = 4;
-  function tarjetaPendientes() {
-    var visitas = DATOS.alertas.filter(esVisita);
-    var recs = DATOS.alertas.filter(esRecordatorio);
-    if (!visitas.length && !recs.length) return '';
-    var grupos = agrupar(recs);
-    var del = function (n) { var g = grupos.filter(function (x) { return x.nombre === n; })[0]; return g ? g.items : []; };
-    var renglones = visitas.map(function (a) {
-      // 24/10: decía «viene al estudio a pagar · a pagar» y no cuándo.
-      var partes = String(a.texto || '').split(' — ');
-      return { t: partes[0].replace(' viene al estudio a pagar', ' viene a pagar'), c: cuandoVisita(partes[1]), alta: true };
-    }).concat(['Atrasado', 'Hoy', 'Mañana'].reduce(function (l, n) {
-      return l.concat(del(n).map(function (a) { return { t: sinMontos(corto(a)), c: n === 'Atrasado' ? 'atrasado' : n.toLowerCase(), alta: true }; }));
-    }, []));
-    var muestro = renglones.slice(0, RENGLONES_PORTADA);
-    var mas = [];
-    if (renglones.length > muestro.length) mas.push('+' + (renglones.length - muestro.length) + ' hoy');
-    if (del('Sin fecha').length) mas.push(del('Sin fecha').length + ' sin fecha');
-    if (del('Más adelante').length) mas.push(del('Más adelante').length + ' después');
-    var total = visitas.length + recs.length;
-    return '<div class="pend" data-ir="alertas">' +
-      '<div class="pend-cab"><span>Pendientes</span><span class="pend-n">' + total + '</span></div>' +
-      muestro.map(function (r) {
-        return '<div class="pend-fila"><span class="punto' + (r.alta ? ' alta' : '') + '"></span>' +
-          '<span class="pend-t">' + esc(r.t) + '</span><span class="pend-c">' + esc(r.c) + '</span></div>';
-      }).join('') +
-      '<div class="pend-pie"><span>' + esc(mas.join(' · ')) + '</span><span class="boton-ir">Ver todo ›</span></div></div>';
-  }
-
-  /**
    * Un recordatorio escrito «debe la 3 ($4.800)» salía en Pendientes como «($…)» (17/11):
    * sin el monto se lee mejor. El monto queda en Alertas, al abrirlo.
    */
@@ -1655,10 +1646,292 @@
     return String(t || '').replace(new RegExp('\\s*\\(\\s*' + MONTO + '\\s*\\)', 'g'), '').replace(new RegExp(MONTO, 'g'), 'un monto');
   }
 
-  /** «el 27/10 a las 19:00» → «27/10 19:00»; «día a confirmar» → «sin día». */
-  function cuandoVisita(s) {
-    if (!s) return 'a pagar';
-    return s.replace(/^el /, '').replace(/^día a confirmar$/, 'sin día').replace(' a las ', ' ').toLowerCase();
+  /* ---------- tareas ---------- */
+  /**
+   * La pantalla Tareas (2/12): lo que Leo tiene que hacer, con un ✓ para tacharlo.
+   * Dos grupos: «Tu To Do» (la lista Clorofila de Microsoft) y los recordatorios
+   * pendientes de la planilla. Ya no hay tarjeta «Pendientes» en Hoy: acá está todo.
+   *
+   * El ✓ no manda nada enseguida: el renglón se va, aparece «Hecho · Deshacer»
+   * abajo y recién a los 6 segundos se avisa al servidor. Si toca Deshacer antes,
+   * no se mandó nada y no hay nada que revertir. Si el pedido ya salió, se manda
+   * «reabrir». Si el servidor dice que no, el renglón vuelve y se ve el error.
+   * Los datos guardados de un servidor viejo no traen recordatorios ni To Do:
+   * se dice «tocá Actualizar» en vez de mostrar una pantalla vacía que parece verdad.
+   */
+  var ESPERA_DESHACER = 6000;
+  /** Lo que se tachó y todavía no está confirmado: clave del renglón -> {datos, titulo, fase, deshacer, timer}. */
+  var TAREAS_EN_CURSO = {};
+  var ERROR_TAREA = '';
+
+  /** dd/mm/aaaa → Date a medianoche local, o null. */
+  function diaDeTexto(t) {
+    var m = String(t || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    return m ? new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])) : null;
+  }
+  function hoyAMedianoche() {
+    var h = new Date();
+    return new Date(h.getFullYear(), h.getMonth(), h.getDate());
+  }
+  function claveDeTarea(d) {
+    return d.tipo === 'todo' ? 't|' + d.id : 'r|' + d.fila + '|' + d.clave;
+  }
+
+  /**
+   * Los recordatorios de la planilla, en el orden de la pantalla: primero los
+   * atrasados (el más viejo arriba), después los de hoy en adelante por fecha y
+   * hora, y al final los que no tienen fecha, como vinieron.
+   */
+  function ordenarRecordatorios(lista) {
+    var hoy = hoyAMedianoche().getTime();
+    return (lista || []).map(function (r, i) {
+      var f = diaDeTexto(r.dia);
+      return { r: r, t: f ? f.getTime() : null, m: minutosDeHora(r.hora), i: i };
+    }).sort(function (a, b) {
+      var ga = a.t === null ? 2 : a.t < hoy ? 0 : 1, gb = b.t === null ? 2 : b.t < hoy ? 0 : 1;
+      if (ga !== gb) return ga - gb;
+      if (ga !== 2 && a.t !== b.t) return a.t - b.t;
+      if (ga !== 2 && a.m !== b.m) return a.m === null ? 1 : b.m === null ? -1 : a.m - b.m;
+      return a.i - b.i;
+    }).map(function (x) { return x.r; });
+  }
+
+  /** Las del To Do: primero las importantes y las vencidas, después por vencimiento; sin fecha al final. */
+  function ordenarToDo(lista) {
+    var hoy = hoyAMedianoche().getTime();
+    return (lista || []).map(function (t, i) {
+      var f = diaDeTexto(t.vence);
+      return { x: t, t: f ? f.getTime() : null, i: i,
+               u: t.importance === 'high' || (f !== null && f.getTime() < hoy) };
+    }).sort(function (a, b) {
+      if (a.u !== b.u) return a.u ? -1 : 1;
+      if (a.t !== b.t) return a.t === null ? 1 : b.t === null ? -1 : a.t - b.t;
+      return a.i - b.i;
+    }).map(function (y) { return y.x; });
+  }
+
+  /** Lo que no se tachó todavía: los renglones en curso desaparecen enseguida. */
+  function recordatoriosVisibles() {
+    if (!DATOS || !Array.isArray(DATOS.recordatorios)) return null;
+    return ordenarRecordatorios(DATOS.recordatorios.filter(function (r) {
+      return !TAREAS_EN_CURSO[claveDeTarea({ tipo: 'recordatorio', fila: r.fila, clave: r.clave })];
+    }));
+  }
+  /** null si los datos son de un servidor sin To Do; {noConectado}; o {tareas, error}. */
+  function todoVisible() {
+    var td = DATOS && DATOS.todo;
+    if (!td || typeof td !== 'object') return null;
+    if (td.conectado === false) return { noConectado: true };
+    return { error: td.error || '', tareas: ordenarToDo((Array.isArray(td.tareas) ? td.tareas : []).filter(function (t) {
+      return !TAREAS_EN_CURSO[claveDeTarea({ tipo: 'todo', id: t.id })];
+    })) };
+  }
+  function cantidadDeTareas() {
+    var r = recordatoriosVisibles(), t = todoVisible();
+    return (r ? r.length : 0) + (t && t.tareas ? t.tareas.length : 0);
+  }
+  function hayTareasAtrasadas() {
+    var hoy = hoyAMedianoche().getTime(), r = recordatoriosVisibles(), t = todoVisible();
+    var vencida = function (dma) { var f = diaDeTexto(dma); return !!f && f.getTime() < hoy; };
+    return (r || []).some(function (x) { return vencida(x.dia); }) ||
+           ((t && t.tareas) || []).some(function (x) { return vencida(x.vence); });
+  }
+  /** Las del To Do que vencen hoy: van a la agenda de Hoy, sin hora. */
+  function todoDeHoy() {
+    var hoy = hoyAMedianoche().getTime(), t = todoVisible();
+    return ((t && t.tareas) || []).filter(function (x) {
+      var f = diaDeTexto(x.vence);
+      return !!f && f.getTime() === hoy;
+    });
+  }
+
+  /** «atrasado 28/11», «hoy 19:00», «mañana», «vie 4/12»: lo justo para saber cuándo. */
+  function cuandoDeTarea(dma, hora) {
+    var f = diaDeTexto(dma);
+    if (!f) return { texto: hora ? hora : '', ya: false };
+    var dias = Math.round((f.getTime() - hoyAMedianoche().getTime()) / 86400000);
+    var d = dias < 0 ? 'atrasado ' + f.getDate() + '/' + (f.getMonth() + 1)
+          : dias === 0 ? 'hoy' : dias === 1 ? 'mañana'
+          : DIAS_SEMANA[f.getDay()] + ' ' + f.getDate() + '/' + (f.getMonth() + 1);
+    return { texto: d + (hora ? ' ' + hora : ''), ya: dias < 0 };
+  }
+
+  function filaDeTarea(x) {
+    var esToDo = x.tipo === 'todo';
+    var titulo = sinMontos(x.titulo);
+    var cuando = cuandoDeTarea(x.dia, x.hora);
+    var partes = [];
+    if (cuando.texto) partes.push(esc(cuando.texto));
+    if (x.importante) partes.push('<span class="imp">importante</span>');
+    return '<div class="tarea"><div class="tarea-t">' + esc(titulo) +
+      (partes.length ? '<span class="tarea-d' + (cuando.ya ? ' ya' : '') + '">' + partes.join(' · ') + '</span>' : '') + '</div>' +
+      '<button class="tilde" type="button" data-hecho="1" data-tipo="' + (esToDo ? 'todo' : 'recordatorio') + '"' +
+      (esToDo ? ' data-id="' + esc(x.id) + '"' : ' data-fila="' + esc(x.fila) + '"') +
+      ' data-titulo="' + esc(titulo) + '" aria-label="Marcar como hecho: ' + esc(titulo) + '">✓</button></div>';
+  }
+
+  function vistaTareas() {
+    var html = '';
+    var td = todoVisible();
+    html += '<div class="seccion">Tu To Do' + (td && td.tareas ? ' (' + td.tareas.length + ')' : '') + '</div>';
+    if (!td) {
+      html += '<div class="tarea-nada">Tocá Actualizar para ver tu To Do.</div>';
+    } else if (td.noConectado) {
+      html += '<div class="tarea-nada">El To Do todavía no está conectado</div>';
+    } else {
+      if (td.error) html += '<div class="tarea-mal">' + esc(td.error) + '</div>';
+      html += td.tareas.map(function (t) {
+        return filaDeTarea({ tipo: 'todo', id: t.id, titulo: t.titulo, dia: t.vence, hora: '', importante: t.importance === 'high' });
+      }).join('');
+      if (!td.tareas.length && !td.error) html += '<div class="tarea-nada">No hay nada pendiente en el To Do.</div>';
+    }
+    var rs = recordatoriosVisibles();
+    html += '<div class="seccion">Recordatorios de la planilla' + (rs ? ' (' + rs.length + ')' : '') + '</div>';
+    if (!rs) {
+      html += '<div class="tarea-nada">Tocá Actualizar para ver los recordatorios.</div>';
+    } else if (!rs.length) {
+      html += '<div class="tarea-nada">No hay recordatorios pendientes.</div>';
+    } else {
+      html += rs.map(function (r) {
+        return filaDeTarea({ tipo: 'recordatorio', fila: r.fila, clave: r.clave, titulo: r.que, dia: r.dia, hora: r.hora });
+      }).join('');
+    }
+    return html;
+  }
+
+  /** El renglón chico de Hoy, bajo la agenda: lleva a Tareas. Sin tareas, no se muestra. */
+  function renglonDeTareas() {
+    var n = cantidadDeTareas();
+    if (!n) return '';
+    return '<button class="ir-tareas" type="button" data-ir="tareas"><span>' + n +
+      (n === 1 ? ' tarea pendiente' : ' tareas pendientes') + '</span><span>›</span></button>';
+  }
+
+  /** «Hecho · Deshacer» y los errores, abajo de todo. Afuera del panel: el panel se repinta. */
+  function pintarAvisoTareas() {
+    var caja = document.getElementById('avisoTareas');
+    if (!caja) return;
+    var html = Object.keys(TAREAS_EN_CURSO).map(function (k) {
+      var e = TAREAS_EN_CURSO[k];
+      var que = e.fase === 'espera' ? 'Hecho' : e.deshacer ? 'Deshaciendo…' : 'Guardando…';
+      return '<div class="toast"><span>' + que + ' <small>' + esc(e.titulo) + '</small></span>' +
+        (e.deshacer ? '' : '<button type="button" data-deshacer="' + esc(k) + '">Deshacer</button>') + '</div>';
+    }).join('');
+    if (ERROR_TAREA) {
+      html += '<div class="toast error" role="alert"><span>' + esc(ERROR_TAREA) + '</span>' +
+        '<button type="button" data-cerrar-error="1">Cerrar</button></div>';
+    }
+    caja.innerHTML = html;
+  }
+  function repintarTareas() {
+    pintarAvisoTareas();
+    if (!DATOS) return;
+    pintarSolapas();
+    pintarPanel();
+  }
+
+  /** Toca el ✓: el renglón se va y arranca la cuenta de 6 segundos. Todavía no se manda nada. */
+  function tocarHecho(datos, titulo) {
+    var k = claveDeTarea(datos);
+    if (TAREAS_EN_CURSO[k]) return;
+    ERROR_TAREA = '';
+    TAREAS_EN_CURSO[k] = { datos: datos, titulo: titulo || '', fase: 'espera', deshacer: false,
+                           timer: setTimeout(function () { mandarTarea(k); }, ESPERA_DESHACER) };
+    repintarTareas();
+  }
+
+  /** Deshacer: en la espera no se manda nada; si el pedido ya salió, se pide «reabrir» cuando conteste. */
+  function deshacerTarea(k) {
+    var e = TAREAS_EN_CURSO[k];
+    if (!e) return;
+    if (e.fase === 'espera') {
+      clearTimeout(e.timer);
+      delete TAREAS_EN_CURSO[k];
+    } else {
+      e.deshacer = true;
+    }
+    repintarTareas();
+  }
+
+  function cuerpoDeTarea(accion, d) {
+    return d.tipo === 'todo' ? { accion: accion, tipo: 'todo', id: d.id }
+                             : { accion: accion, tipo: 'recordatorio', fila: d.fila, clave: d.clave };
+  }
+
+  /** Un pedido de tarea al servidor, por POST. alTerminar(respuesta, pin) se llama una sola vez. */
+  function postearTarea(cuerpo, alTerminar) {
+    var pin = pinGuardado();
+    var terminado = false;
+    cuerpo.pin = pin;
+    function fin(d) {
+      if (terminado) return;
+      terminado = true;
+      clearTimeout(corte);
+      alTerminar(d, pin);
+    }
+    var corte = setTimeout(function () { fin({ ok: false, error: 'Google no contestó a tiempo. Probá de nuevo.' }); }, ESPERA_RESPUESTA);
+    var sinContestar = function () {
+      return { ok: false, error: navigator.onLine === false ? 'El teléfono está sin señal.' : 'No llegó respuesta de Google. Probá de nuevo.' };
+    };
+    fetch(API, { method: 'POST', credentials: 'omit', body: JSON.stringify(cuerpo) })
+      .then(function (r) {
+        return r.text().then(function (t) {
+          try { return JSON.parse(t); } catch (x) { return { ok: false, error: 'Google no mandó la respuesta esperada. Probá de nuevo.' }; }
+        }, sinContestar);
+      }, sinContestar)
+      .then(fin);
+  }
+
+  /** Pasaron los 6 segundos sin Deshacer: ahora sí se avisa al servidor. */
+  function mandarTarea(k) {
+    var e = TAREAS_EN_CURSO[k];
+    if (!e) return;
+    e.fase = 'enviando';
+    e.timer = null;
+    pintarAvisoTareas();
+    postearTarea(cuerpoDeTarea('hecho', e.datos), function (d, pin) {
+      if (pinGuardado() !== pin) { delete TAREAS_EN_CURSO[k]; pintarAvisoTareas(); return; }   // tocó Salir
+      if (d && d.ok && d.estado) {
+        recibirEstado(d.estado, pin);
+        if (e.deshacer) { reabrirTarea(k, e); return; }
+        delete TAREAS_EN_CURSO[k];
+        pintarAvisoTareas();
+        pintarTodo();
+        return;
+      }
+      // No se pudo: el renglón vuelve y se dice por qué.
+      delete TAREAS_EN_CURSO[k];
+      var m = (d && d.error) || 'No se pudo marcar como hecha.';
+      if (pinRechazado(m)) { pinGuardadoNoSirve(); return; }
+      ERROR_TAREA = m;
+      repintarTareas();
+    });
+  }
+
+  /** Tocó Deshacer cuando el pedido ya estaba en camino: se manda «reabrir». */
+  function reabrirTarea(k, e) {
+    pintarAvisoTareas();
+    postearTarea(cuerpoDeTarea('reabrir', e.datos), function (d, pin) {
+      delete TAREAS_EN_CURSO[k];
+      if (pinGuardado() !== pin) { pintarAvisoTareas(); return; }
+      if (d && d.ok && d.estado) {
+        recibirEstado(d.estado, pin);
+      } else {
+        var m = (d && d.error) || 'No se pudo deshacer.';
+        if (pinRechazado(m)) { pinGuardadoNoSirve(); return; }
+        ERROR_TAREA = 'No se pudo deshacer: quedó como hecha. ' + m;
+      }
+      pintarAvisoTareas();
+      pintarTodo();
+    });
+  }
+
+  /** Salir: lo que estaba esperando no se manda. */
+  function descartarTareasEnCurso() {
+    Object.keys(TAREAS_EN_CURSO).forEach(function (k) { clearTimeout(TAREAS_EN_CURSO[k].timer); });
+    TAREAS_EN_CURSO = {};
+    ERROR_TAREA = '';
+    pintarAvisoTareas();
   }
 
   /* ---------- alertas ---------- */
@@ -1786,11 +2059,28 @@
     window.scrollTo(0, 0);
   });
 
+  document.getElementById('avisoTareas').addEventListener('click', function (ev) {
+    var deshacer = ev.target.closest('[data-deshacer]');
+    if (deshacer) { deshacerTarea(deshacer.dataset.deshacer); return; }
+    if (ev.target.closest('[data-cerrar-error]')) { ERROR_TAREA = ''; pintarAvisoTareas(); }
+  });
+
   document.getElementById('panel').addEventListener('input', function (ev) {
     if (ev.target.id === 'respTxt') BORRADOR = ev.target.value;
   });
 
   document.getElementById('panel').addEventListener('click', function (ev) {
+    var hecho = ev.target.closest('[data-hecho]');
+    if (hecho) {
+      var d = hecho.dataset;
+      // La clave del recordatorio (su Qué en minúsculas, que puede traer un monto) no
+      // se pinta en la pantalla: se busca en los datos por su fila.
+      var rec = d.tipo === 'todo' ? null : (DATOS.recordatorios || []).filter(function (r) { return String(r.fila) === d.fila; })[0];
+      if (d.tipo !== 'todo' && !rec) return;
+      tocarHecho(d.tipo === 'todo' ? { tipo: 'todo', id: d.id }
+                                   : { tipo: 'recordatorio', fila: rec.fila, clave: rec.clave }, d.titulo);
+      return;
+    }
     var responder = ev.target.closest('[data-responder]');
     if (responder) {
       RESPONDIENDO = responder.dataset.responder;
@@ -1905,6 +2195,7 @@
 
   document.getElementById('btnSalir').addEventListener('click', function () {
     if (!window.confirm('¿Salir y borrar del teléfono el PIN y los datos guardados?')) return;
+    descartarTareasEnCurso();
     olvidarTodo();
     mostrarPuerta('');
   });
@@ -1945,7 +2236,7 @@
    */
   var VIEJO_AL_VOLVER_MS = 5 * 60 * 1000;
   function actualizarAlVolver() {
-    if (document.visibilityState !== 'visible' || !DATOS || CARGANDO || RESPONDIENDO) return;
+    if (document.visibilityState !== 'visible' || !DATOS || CARGANDO || RESPONDIENDO || Object.keys(TAREAS_EN_CURSO).length) return;
     var leido = Date.parse(DATOS.generadoEn || '') || 0;
     if (Date.now() - leido < VIEJO_AL_VOLVER_MS) return;
     var btn = document.getElementById('btnRefrescar');

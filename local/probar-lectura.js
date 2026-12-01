@@ -722,7 +722,7 @@ console.log('\n--- La agenda de hoy: calendario, visitas y recordatorios ---');
                                  { estado: 'pendiente', fecha: hoy0, que: 'Aprobar en Tikzet a Mengana Prueba', hora: '11:00' }],
       [{ nombre: 'Fulano Test', medioPago: 'Tikzet', comprobante: '', verificado: 'Verificado' }], AHORA)
       .recordatoriosHoy.map(x => x.que).join() === 'Aprobar en Tikzet a Mengana Prueba', 'no se filtró');
-  chequear('la forma del estado es la 5', api.FORMA_ESTADO === 5 && eh.forma === 5, 'forma ' + eh.forma);
+  chequear('la forma del estado es la 6', api.FORMA_ESTADO === 6 && eh.forma === 6, 'forma ' + eh.forma);
 
   // --- lo que sale hacia el teléfono ---
   const hostil = api.construirEstado(crudoHoy(
@@ -738,6 +738,384 @@ console.log('\n--- La agenda de hoy: calendario, visitas y recordatorios ---');
     Object.keys(alTelefono.hoyEnElEstudio.recordatoriosHoy[0]).sort().join() === 'hora,que', JSON.stringify(alTelefono.hoyEnElEstudio));
   chequear('el recorte no toca lo que usa el servidor',
     /@/.test(JSON.stringify(hostil.hoyEnElEstudio)), 'se tapó el original');
+}
+
+console.log('\n--- Tareas: poner Hecho a un recordatorio (la única escritura en la planilla) ---');
+// Importa porque: desde el 1/12 la app escribe en la Master Sheet, y Google no da un
+// permiso más chico que el de toda la planilla. El cerrojo es esta función: si falla,
+// un toque de más o una fila corrida marca OTRA tarea, o pisa otra pestaña. Las
+// fechas son relativas a hoy y los nombres, inventados.
+{
+  const { crear, cargarCon } = require('./entorno-google.js');
+  const AHORA = new Date();
+  const dmaT = (n) => { const d = new Date(AHORA.getFullYear(), AHORA.getMonth(), AHORA.getDate() + n); return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear(); };
+  const PIN = '161803';
+  const ERR_CAMBIO = 'Ese recordatorio cambió en la planilla; tocá Actualizar';
+  const HREC = ['Qué', 'Para cuándo', 'Hora', 'Detalle', 'Estado', 'Quién lo cargó', 'Cargado el'];
+  const nuevasFilas = () => [HREC,
+    ['Llamar a Mengana Prueba', dmaT(0), '10:00', 'Detalle inventado', 'Pendiente', 'Prueba', ''],
+    ['Pedir verduras a Fulano Test', dmaT(1), '', '', 'Pendiente', '', ''],
+    ['Algo cancelado de prueba', '', '', '', 'Cancelado', '', ''],
+    ['Algo delegado de prueba', '', '', '', 'Delegado', '', ''],
+    ['Algo ya hecho de prueba', '', '', '', 'Hecho', '', ''],
+    ['Escribir a zutana@ejemplo.com 099123456', dmaT(-1), '', '', 'Pendiente', '', '']];
+  let filasRec = nuevasFilas();
+  const escrituras = [], lecturas = [];
+  const SheetsW = { Spreadsheets: { get: Sheets.Spreadsheets.get, Values: {
+    batchGet: (id, opts) => {
+      const r = Sheets.Spreadsheets.Values.batchGet(id, opts);
+      r.valueRanges = r.valueRanges.map((vr, i) => /^'Recordatorios'/.test(opts.ranges[i]) ? { values: filasRec.map(f => f.slice()) } : vr);
+      return r;
+    },
+    get: (id, rango, opts) => {
+      const m = rango.match(/^'Recordatorios'!A(\d+):E(\d+)$/);
+      if (!m) return Sheets.Spreadsheets.Values.get(id, rango, opts);
+      lecturas.push(rango);
+      const f = filasRec[Number(m[1]) - 1];
+      return f ? { values: [f.slice(0, 5)] } : {};
+    },
+    update: (recurso, id, rango, opts) => {
+      escrituras.push({ recurso, id, rango, opts });
+      const m = rango.match(/^'Recordatorios'!E(\d+)$/);
+      if (m && filasRec[Number(m[1]) - 1]) filasRec[Number(m[1]) - 1][4] = recurso.values[0][0];
+      return {};
+    }
+  } } };
+  const ent = crear({ sheetsFalso: SheetsW });
+  ent.UrlFetchApp = { fetch: () => { throw new Error('sin red en esta prueba'); } };
+  ent.Logger = { log() {} };
+  const GT = cargarCon(ent);
+  ent.PropertiesService.getScriptProperties().setProperty('PIN_HASH', GT.hashPin(PIN));
+  const post = (cuerpo, pin) => JSON.parse(GT.doPost({ postData: { contents: JSON.stringify(Object.assign({ pin: pin === undefined ? PIN : pin }, cuerpo)) } }).getContent());
+  const hecho = (fila, clave, accion) => post({ accion: accion || 'hecho', tipo: 'recordatorio', fila, clave });
+  const reiniciar = () => { filasRec = nuevasFilas(); escrituras.length = 0; lecturas.length = 0; ent.CacheService.getScriptCache().remove('intentos_pin'); };
+  const KLLAMAR = 'llamar a mengana prueba', KVERD = 'pedir verduras a fulano test';
+
+  // --- el cerrojo: escribirEstadoRecordatorio_ ---
+  const intenta = (...args) => { try { GT.escribirEstadoRecordatorio_(...args); return null; } catch (e) { return e.message; } };
+  chequear('la función de escritura acepta Recordatorios, columna E, fila de datos y Hecho o Pendiente',
+    intenta('Recordatorios', 'E', 7, 'Hecho') === null && intenta('recordatorios', 'E', 2, 'Pendiente') === null && escrituras.length === 2, JSON.stringify(escrituras));
+  chequear('y escribe EXACTAMENTE esa celda, con USER_ENTERED, y nada más',
+    JSON.stringify(escrituras[0]) === JSON.stringify({ recurso: { values: [['Hecho']] }, id: GT.ID_PLANILLA, rango: "'Recordatorios'!E7", opts: { valueInputOption: 'USER_ENTERED' } }), JSON.stringify(escrituras[0]));
+  escrituras.length = 0;
+  const rechazos = [
+    ['otra pestaña', ['Pagos en persona', 'E', 3, 'Hecho']], ['una pestaña de inscriptos', ['Inscriptos Octubre 2026', 'E', 3, 'Hecho']],
+    ['sin pestaña', [undefined, 'E', 3, 'Hecho']], ['la columna D', ['Recordatorios', 'D', 3, 'Hecho']], ['la columna A', ['Recordatorios', 'A', 3, 'Hecho']],
+    ['la columna F', ['Recordatorios', 'F', 3, 'Hecho']], ['una columna con fila adentro (E5)', ['Recordatorios', 'E5', 3, 'Hecho']],
+    ['un rango (E:E)', ['Recordatorios', 'E:E', 3, 'Hecho']], ['minúscula', ['Recordatorios', 'e', 3, 'Hecho']],
+    ['la fila del encabezado (1)', ['Recordatorios', 'E', 1, 'Hecho']], ['la fila 0', ['Recordatorios', 'E', 0, 'Hecho']],
+    ['una fila negativa', ['Recordatorios', 'E', -4, 'Hecho']], ['una fila con decimales', ['Recordatorios', 'E', 2.5, 'Hecho']],
+    ['una fila en texto', ['Recordatorios', 'E', '3', 'Hecho']], ['una fila con rango en texto', ['Recordatorios', 'E', '3:99', 'Hecho']],
+    ['una fila NaN', ['Recordatorios', 'E', NaN, 'Hecho']], ['una fila infinita', ['Recordatorios', 'E', Infinity, 'Hecho']],
+    ['una fila nula', ['Recordatorios', 'E', null, 'Hecho']], ['una lista de filas', ['Recordatorios', 'E', [3, 4], 'Hecho']],
+    ['el valor Cancelado', ['Recordatorios', 'E', 3, 'Cancelado']], ['el valor Delegado', ['Recordatorios', 'E', 3, 'Delegado']],
+    ['«hecho» en minúscula', ['Recordatorios', 'E', 3, 'hecho']], ['un valor vacío', ['Recordatorios', 'E', 3, '']],
+    ['una fórmula', ['Recordatorios', 'E', 3, '=1+1']], ['un valor con espacio', ['Recordatorios', 'E', 3, 'Hecho ']],
+    ['sin valor', ['Recordatorios', 'E', 3]], ['un valor en una lista', ['Recordatorios', 'E', 3, ['Hecho']]]
+  ];
+  rechazos.forEach(([que, args]) => {
+    const e = intenta(...args);
+    chequear('la función de escritura rechaza ' + que + ' y no escribe nada', !!e && escrituras.length === 0, 'respondió: ' + e + ' / escrituras: ' + escrituras.length);
+  });
+
+  // --- la parte pura ---
+  const fila5 = (que, estado) => [que, '', '', '', estado];
+  const vn = (accion, fila, clave) => { try { return GT.valorNuevoDeRecordatorio(accion, fila, clave); } catch (e) { return 'ERROR: ' + e.message; } };
+  chequear('valorNuevoDeRecordatorio: hecho → «Hecho», reabrir → «Pendiente»',
+    vn('hecho', fila5('Algo', 'Pendiente'), 'algo') === 'Hecho' && vn('reabrir', fila5('Algo', 'Hecho'), 'algo') === 'Pendiente', '');
+  chequear('un Estado vacío cuenta como pendiente, y hecho sobre hecho no es un error',
+    vn('hecho', fila5('Algo', ''), 'algo') === 'Hecho' && vn('hecho', fila5('Algo', 'Hecho'), 'algo') === 'Hecho', '');
+  chequear('compara el Qué normalizado: con mayúsculas, acentos y espacios de más igual encuentra su clave',
+    vn('hecho', fila5('  LLAMAR  a Mengana Prueba ', 'Pendiente'), KLLAMAR) === 'Hecho' && vn('hecho', fila5('Reunión ÓTRA', 'Pendiente'), 'reunion otra') === 'Hecho', '');
+  chequear('si el Qué de la fila no es la clave, corta con el aviso de que cambió',
+    vn('hecho', fila5('Otra cosa', 'Pendiente'), KLLAMAR) === 'ERROR: ' + ERR_CAMBIO && vn('hecho', [], KLLAMAR) === 'ERROR: ' + ERR_CAMBIO &&
+    vn('hecho', undefined, KLLAMAR) === 'ERROR: ' + ERR_CAMBIO && vn('hecho', fila5('Algo', 'Pendiente'), '') === 'ERROR: ' + ERR_CAMBIO &&
+    vn('hecho', fila5('Algo', 'Pendiente'), undefined) === 'ERROR: ' + ERR_CAMBIO, '');
+  chequear('no pisa lo que alguien pasó a Cancelado, Anulado o Delegado',
+    ['Cancelado', 'Anulado', 'Delegado'].every(e => vn('hecho', fila5('Algo', e), 'algo') === 'ERROR: ' + ERR_CAMBIO && vn('reabrir', fila5('Algo', e), 'algo') === 'ERROR: ' + ERR_CAMBIO), '');
+  chequear('una acción que no es hecho ni reabrir no devuelve ningún valor', /ERROR/.test(vn('borrar', fila5('Algo', 'Pendiente'), 'algo')) && /ERROR/.test(vn(undefined, fila5('Algo', 'Pendiente'), 'algo')), '');
+
+  // --- de punta a punta con doPost ---
+  reiniciar();
+  const r1 = hecho(2, KLLAMAR);
+  chequear('hecho: relee la fila antes de escribir (lee A2:E2) y escribe SOLO Recordatorios!E2 con «Hecho»',
+    r1.ok === true && lecturas.join() === "'Recordatorios'!A2:E2" && escrituras.length === 1 && escrituras[0].rango === "'Recordatorios'!E2" &&
+    escrituras[0].recurso.values[0][0] === 'Hecho' && escrituras[0].opts.valueInputOption === 'USER_ENTERED', JSON.stringify(r1).slice(0, 200) + JSON.stringify(escrituras));
+  const quedan = (r) => (r.estado.recordatorios || []).map(x => x.clave);
+  chequear('y devuelve el estado nuevo: ese recordatorio ya no está pendiente y los demás siguen',
+    quedan(r1).indexOf(KLLAMAR) === -1 && quedan(r1).indexOf(KVERD) !== -1 && r1.estado.forma === GT.FORMA_ESTADO && !!r1.estado.agenda && !!r1.estado.todo, JSON.stringify(quedan(r1)));
+  const r2 = hecho(2, KLLAMAR, 'reabrir');
+  chequear('reabrir (Deshacer): escribe «Pendiente» en la misma celda y el recordatorio vuelve',
+    r2.ok === true && escrituras.length === 2 && escrituras[1].rango === "'Recordatorios'!E2" && escrituras[1].recurso.values[0][0] === 'Pendiente' && quedan(r2).indexOf(KLLAMAR) !== -1, JSON.stringify(escrituras));
+
+  reiniciar();
+  const sinEscribir = (nombre, r, esperado) => chequear(nombre,
+    r.ok === false && escrituras.length === 0 && (esperado ? r.error === esperado : true) && JSON.stringify(filasRec) === JSON.stringify(nuevasFilas()), JSON.stringify(r).slice(0, 200) + ' escrituras: ' + escrituras.length);
+  sinEscribir('una clave que no es la de esa fila (alguien reordenó): no escribe y dice que cambió', hecho(3, KLLAMAR), ERR_CAMBIO);
+  sinEscribir('la clave de la otra fila tampoco', hecho(2, KVERD), ERR_CAMBIO);
+  sinEscribir('sin clave: no escribe', hecho(2, ''), ERR_CAMBIO);
+  sinEscribir('sin clave (undefined): no escribe', post({ accion: 'hecho', tipo: 'recordatorio', fila: 2 }), ERR_CAMBIO);
+  sinEscribir('una clave que es una lista con la clave adentro: no escribe', post({ accion: 'hecho', tipo: 'recordatorio', fila: 2, clave: [KLLAMAR] }), ERR_CAMBIO);
+  sinEscribir('una fila que ya no existe (borraron filas): no escribe', hecho(40, KLLAMAR), ERR_CAMBIO);
+  [1, 0, -2, 2.5, '2', null, 1e21].forEach(f => sinEscribir('fila inválida ' + JSON.stringify(f) + ': no escribe', hecho(f, KLLAMAR)));
+  chequear('con una fila inválida ni siquiera lee la planilla', lecturas.length === 0 || lecturas.every(l => /^'Recordatorios'!A(2|3|40):E/.test(l)), lecturas.join());
+  sinEscribir('una fila cancelada no se marca como hecha', hecho(4, 'algo cancelado de prueba'), ERR_CAMBIO);
+  sinEscribir('una fila delegada tampoco', hecho(5, 'algo delegado de prueba'), ERR_CAMBIO);
+  sinEscribir('ni se reabre una cancelada', hecho(4, 'algo cancelado de prueba', 'reabrir'), ERR_CAMBIO);
+  sinEscribir('el PIN equivocado no escribe', post({ accion: 'hecho', tipo: 'recordatorio', fila: 2, clave: KLLAMAR }, '000000'));
+  ent.CacheService.getScriptCache().remove('intentos_pin');
+  sinEscribir('sin PIN no escribe', post({ accion: 'hecho', tipo: 'recordatorio', fila: 2, clave: KLLAMAR }, ''));
+  ent.CacheService.getScriptCache().remove('intentos_pin');
+  sinEscribir('una acción rara sobre recordatorios no escribe', post({ accion: 'borrar', tipo: 'recordatorio', fila: 2, clave: KLLAMAR }));
+  sinEscribir('un tipo raro no escribe', post({ accion: 'hecho', tipo: 'inscripto', fila: 2, clave: KLLAMAR }));
+  sinEscribir('sin tipo no escribe', post({ accion: 'hecho', fila: 2, clave: KLLAMAR }));
+  const idem = hecho(6, 'algo ya hecho de prueba');
+  chequear('Hecho sobre algo ya hecho no es un error (se toca dos veces desde dos teléfonos)', idem.ok === true && escrituras.length === 1 && escrituras[0].rango === "'Recordatorios'!E6", JSON.stringify(idem).slice(0, 150));
+  reiniciar();
+  const unaSola = hecho(3, KVERD);
+  chequear('cada pedido escribe UNA sola celda: ninguna otra fila ni columna cambió',
+    unaSola.ok === true && escrituras.length === 1 && JSON.stringify(filasRec.map((f, i) => i === 2 ? f.slice(0, 4) : f)) === JSON.stringify(nuevasFilas().map((f, i) => i === 2 ? f.slice(0, 4) : f)) && filasRec[2][4] === 'Hecho', JSON.stringify(filasRec[2]));
+
+  // --- qué recordatorios llegan a Tareas ---
+  reiniciar();
+  const rg = JSON.parse(GT.doGet({ parameter: { formato: 'json', pin: PIN } }).getContent());
+  chequear('el estado trae recordatorios con fila, qué, día, hora y clave, solo los pendientes (ni hechos, ni cancelados, ni delegados)',
+    rg.ok === true && Array.isArray(rg.estado.recordatorios) && rg.estado.recordatorios.length === 3 &&
+    rg.estado.recordatorios.every(x => Object.keys(x).sort().join() === 'clave,dia,fila,hora,que') &&
+    JSON.stringify(rg.estado.recordatorios.map(x => x.fila)) === JSON.stringify([2, 3, 7]), JSON.stringify(rg.estado.recordatorios));
+  chequear('al teléfono van los mails y los números largos tapados; la fila y la clave no se tocan',
+    !/@|ejemplo\.com|099123456/.test(rg.estado.recordatorios[2].que) && rg.estado.recordatorios[2].fila === 7 && /099123456/.test(rg.estado.recordatorios[2].clave), JSON.stringify(rg.estado.recordatorios[2]));
+  chequear('la forma del estado es la 6', GT.FORMA_ESTADO === 6 && rg.estado.forma === 6, 'forma ' + rg.estado.forma);
+  const conRespuesta = GT.construirEstado({ panelValores: [['Actividad', 'Edición', 'Cupo', 'Anotados', 'Quedan', 'Estado']], panelFormulas: [[]], hojas: {},
+    extras: { Recordatorios: filasRec }, respuestas: { [KLLAMAR]: { texto: 'sí', cuando: AHORA.toISOString() } } }, AHORA);
+  chequear('lo que Leo ya respondió desde la app no figura en Tareas: lo hace Claude',
+    conRespuesta.recordatorios.map(x => x.clave).indexOf(KLLAMAR) === -1 && conRespuesta.recordatorios.length === 2, JSON.stringify(conRespuesta.recordatorios.map(x => x.clave)));
+}
+
+console.log('\n--- Tareas: el To Do de Microsoft (la parte pura) ---');
+{
+  const hoy = new Date(2026, 11, 2, 10, 0);   // la comparación es contra el día que se le da: acá no importa cuál es hoy
+  const g = (dia) => ({ dateTime: dia + 'T03:00:00.0000000', timeZone: 'UTC' });
+  chequear('el vencimiento en UTC se pasa a hora de Montevideo (03:00 UTC es la medianoche del mismo día; 02:00 UTC es el día anterior)',
+    api.fechaDeVencimiento(g('2026-12-03')) === '03/12/2026' && api.fechaDeVencimiento({ dateTime: '2026-12-03T02:00:00.0000000', timeZone: 'UTC' }) === '02/12/2026' &&
+    api.fechaDeVencimiento({ dateTime: '2027-01-01T01:30:00.0000000', timeZone: 'UTC' }) === '31/12/2026', '');
+  chequear('si Graph ya lo manda en hora de Montevideo, el día es el que dice',
+    api.fechaDeVencimiento({ dateTime: '2026-12-03T00:00:00.0000000', timeZone: 'America/Montevideo' }) === '03/12/2026', '');
+  chequear('sin vencimiento o con basura, queda vacío',
+    api.fechaDeVencimiento(null) === '' && api.fechaDeVencimiento(undefined) === '' && api.fechaDeVencimiento({}) === '' && api.fechaDeVencimiento({ dateTime: 'mañana' }) === '', '');
+  chequear('buscarListaToDo encuentra «Clorofila» sin importar mayúsculas, acentos ni espacios, y no confunde otras',
+    api.buscarListaToDo([{ id: 'a', displayName: 'Tareas' }, { id: 'b', displayName: '  CLOROFILA ' }]).id === 'b' &&
+    api.buscarListaToDo([{ id: 'c', displayName: 'Clorofíla' }]).id === 'c' &&
+    api.buscarListaToDo([{ id: 'd', displayName: 'Clorofila 2' }, { id: 'e', displayName: 'Mi clorofila' }]) === null && api.buscarListaToDo([]) === null && api.buscarListaToDo(undefined) === null, '');
+  const t = (id, title, dia, importance, status) => ({ id, title, status: status || 'notStarted', importance: importance || 'normal', dueDateTime: dia ? g(dia) : null });
+  const crudas = [t('id-normal-sin', 'Normal sin fecha de prueba', null), t('id-futura-1', 'Futura de prueba', '2026-12-09'),
+    t('id-vencida-1', 'Vencida hace poco de prueba', '2026-12-01'), t('id-hecha-001', 'Ya completada de prueba', '2026-12-01', 'normal', 'completed'),
+    t('id-import-sin', 'Importante sin fecha de prueba', null, 'high'), t('id-vencida-2', 'Vencida hace mucho de prueba', '2026-11-20'),
+    t('id-sintitulo', '   ', '2026-12-01'), t('id-hoy-0001', 'Vence hoy de prueba', '2026-12-02'), t('id-import-fut', 'Importante futura de prueba', '2026-12-05', 'high')];
+  const copiaCrudas = JSON.stringify(crudas);
+  const armadas = api.armarToDo(crudas, hoy);
+  chequear('armarToDo deja afuera las completadas y las de título vacío',
+    armadas.length === 7 && !armadas.some(x => /completada|sintitulo/.test(x.titulo + x.id)), JSON.stringify(armadas.map(x => x.titulo)));
+  chequear('las ordena: importantes y vencidas primero (por fecha), después por vencimiento, sin fecha al final',
+    JSON.stringify(armadas.map(x => x.titulo)) === JSON.stringify(['Vencida hace mucho de prueba', 'Vencida hace poco de prueba', 'Importante futura de prueba',
+      'Importante sin fecha de prueba', 'Vence hoy de prueba', 'Futura de prueba', 'Normal sin fecha de prueba']),
+    JSON.stringify(armadas.map(x => x.titulo)));
+  chequear('cada tarea trae solo id, título, vence (dd/mm/aaaa) e importance',
+    armadas.every(x => Object.keys(x).sort().join() === 'id,importance,titulo,vence') && armadas[0].vence === '20/11/2026' && armadas[0].importance === 'normal' && armadas[2].importance === 'high' && armadas[6].vence === '', JSON.stringify(armadas[0]));
+  chequear('armarToDo no toca lo que recibe', JSON.stringify(crudas) === copiaCrudas, 'la lista cambió');
+  const tapadas = api.armarToDo([t('id-con-mail-1', 'Escribir a mengana@ejemplo.com por el menú', null), t('id-con-cel-01', 'Llamar al 099 123 456 y comprar 12 huevos', null)], hoy);
+  chequear('los mails y los números largos se tapan en los títulos (quedan guardados en el teléfono); un número corto no',
+    !/@|ejemplo\.com|099 123/.test(JSON.stringify(tapadas)) && tapadas[0].titulo === 'Escribir a … por el menú' && /comprar 12 huevos/.test(tapadas[1].titulo), JSON.stringify(tapadas));
+  chequear('sin tareas, o con basura en la lista, devuelve una lista vacía y no rompe',
+    api.armarToDo(undefined, hoy).length === 0 && api.armarToDo([null, {}, { id: 'x' }, { title: 'sin id' }], hoy).length === 0, '');
+}
+
+console.log('\n--- Tareas: el To Do de Microsoft (con Graph de mentira) ---');
+{
+  const { crear, cargarCon } = require('./entorno-google.js');
+  const PIN = '577215';
+  const AUT = 'https://login.microsoftonline.com/common/oauth2/v2.0';
+  const GRAPH = 'https://graph.microsoft.com/v1.0';
+  const pedidos = [];
+  let guion = {};
+  const respuesta = (codigo, cuerpo) => ({ getResponseCode: () => codigo, getContentText: () => (typeof cuerpo === 'string' ? cuerpo : JSON.stringify(cuerpo)) });
+  const sheetsT = { Spreadsheets: { get: Sheets.Spreadsheets.get, Values: Sheets.Spreadsheets.Values } };
+  const montar = () => {
+    const ent = crear({ sheetsFalso: sheetsT });
+    ent.Logger = { log: (t) => registro.push(String(t)) };
+    ent.UrlFetchApp = { fetch: (url, o) => {
+      pedidos.push({ url, metodo: String((o && o.method) || 'get').toLowerCase(), o: o || {} });
+      const quien = Object.keys(guion).filter(k => new RegExp(k).test(url) && new RegExp('^' + (guion[k].metodo || 'get') + '$').test(String((o && o.method) || 'get').toLowerCase()))[0];
+      if (!quien) return respuesta(500, {});
+      const r = guion[quien];
+      return typeof r.resp === 'function' ? r.resp(url, o) : respuesta(r.codigo || 200, r.resp);
+    } };
+    const G = cargarCon(ent);
+    ent.PropertiesService.getScriptProperties().setProperty('PIN_HASH', G.hashPin(PIN));
+    return { ent, G, props: ent.PropertiesService.getScriptProperties() };
+  };
+  const registro = [];
+  const sinPedidos = () => { pedidos.length = 0; registro.length = 0; };
+  const hoyM = new Date(2026, 11, 2, 10, 0);
+  const dueEn = (dia) => ({ dateTime: dia + 'T00:00:00.0000000', timeZone: 'America/Montevideo' });
+  const LISTAS = { value: [{ id: 'LISTA-OTRA-0001', displayName: 'Personal' }, { id: 'LISTA-CLORO-0001', displayName: 'Clorofila' }] };
+  const TAREAS = { value: [
+    { id: 'TAREA-VIEJA-0001', title: 'Renovar el seguro de prueba', status: 'notStarted', importance: 'high', dueDateTime: dueEn('2026-11-25') },
+    { id: 'TAREA-MAIL-00001', title: 'Escribir a mengana@ejemplo.com', status: 'notStarted', importance: 'normal', dueDateTime: dueEn('2026-12-03') }] };
+  const conectado = (extra) => Object.assign({
+    [AUT + '/token']: { metodo: 'post', resp: { access_token: 'ACCESO-1', refresh_token: 'REFRESCO-1', expires_in: 3600 } },
+    [GRAPH + '/me/todo/lists\\?']: { resp: LISTAS },
+    ['/lists/LISTA-CLORO-0001/tasks\\?']: { resp: TAREAS }
+  }, extra || {});
+
+  // --- sin conectar ---
+  {
+    sinPedidos(); guion = conectado();
+    const { G } = montar();
+    const r = G.leerToDo_(hoyM);
+    chequear('sin sesión de Microsoft devuelve {conectado:false} y no pide nada por la red', JSON.stringify(r) === '{"conectado":false}' && pedidos.length === 0, JSON.stringify(r) + ' pedidos: ' + pedidos.length);
+  }
+  // --- leer ---
+  {
+    sinPedidos(); guion = conectado();
+    const { G, props } = montar();
+    props.setProperty('TODO_REFRESH_TOKEN', 'REFRESCO-0');
+    const r = G.leerToDo_(hoyM);
+    chequear('con sesión trae las tareas de la lista Clorofila, ordenadas, con los títulos tapados',
+      Object.keys(r).join() === 'tareas' && r.tareas.length === 2 && r.tareas[0].titulo === 'Renovar el seguro de prueba' && r.tareas[0].vence === '25/11/2026' && r.tareas[0].importance === 'high' &&
+      r.tareas[1].titulo === 'Escribir a …' && !/@/.test(JSON.stringify(r)), JSON.stringify(r));
+    const gets = pedidos.filter(p => /\/tasks\?/.test(p.url));
+    chequear('pide solo la lista Clorofila y solo las no completadas, con la hora de Montevideo',
+      gets.length === 1 && /LISTA-CLORO-0001/.test(gets[0].url) && !/LISTA-OTRA/.test(pedidos.map(p => p.url).join()) && /status%20ne%20'completed'/.test(gets[0].url) &&
+      /America\/Montevideo/.test(gets[0].o.headers.Prefer) && /^Bearer ACCESO-1$/.test(gets[0].o.headers.Authorization), JSON.stringify(gets.map(p => p.url)));
+    chequear('el token nuevo se guarda cuando Microsoft devuelve uno distinto, y el de acceso se reusa sin volver a pedirlo',
+      props.getProperty('TODO_REFRESH_TOKEN') === 'REFRESCO-1' && (G.leerToDo_(hoyM), pedidos.filter(p => /\/token$/.test(p.url)).length === 1), props.getProperty('TODO_REFRESH_TOKEN'));
+    const pedidoToken = pedidos.filter(p => /\/token$/.test(p.url))[0];
+    chequear('el pedido de renovación usa el cliente público, el refresh_token y el alcance pedido',
+      pedidoToken.o.payload.client_id === '14d82eec-204b-4c2f-b7e8-296a70dab67e' && pedidoToken.o.payload.grant_type === 'refresh_token' && pedidoToken.o.payload.refresh_token === 'REFRESCO-0' && pedidoToken.o.payload.scope === 'Tasks.ReadWrite offline_access', JSON.stringify(pedidoToken.o.payload));
+  }
+  // --- fallas: la app sigue ---
+  const ERR = '{"tareas":[],"error":"No pude leer el To Do."}';
+  [
+    ['Microsoft rechaza la sesión', conectado({ [AUT + '/token']: { metodo: 'post', codigo: 400, resp: { error: 'invalid_grant' } } }), ERR],
+    ['la lista de tareas da error 500', conectado({ ['/lists/LISTA-CLORO-0001/tasks\\?']: { codigo: 500, resp: {} } }), ERR],
+    ['las listas dan error 401', conectado({ [GRAPH + '/me/todo/lists\\?']: { codigo: 401, resp: {} } }), ERR],
+    ['Microsoft devuelve basura', conectado({ ['/lists/LISTA-CLORO-0001/tasks\\?']: { resp: 'no es json' } }), '{"tareas":[]}'],
+    ['se corta la red', conectado({ [GRAPH + '/me/todo/lists\\?']: { resp: () => { throw new Error('DNS error'); } } }), ERR]
+  ].forEach(([nombre, g, esperado]) => {
+    sinPedidos(); guion = g;
+    const { G, props } = montar();
+    props.setProperty('TODO_REFRESH_TOKEN', 'REFRESCO-0');
+    let r, tiro = '';
+    try { r = JSON.stringify(G.leerToDo_(hoyM)); } catch (e) { tiro = e.message; }
+    chequear('si falla (' + nombre + ') no tira: devuelve la lista vacía y el aviso', !tiro && r === esperado, tiro || r);
+  });
+  {
+    sinPedidos(); guion = conectado({ [GRAPH + '/me/todo/lists\\?']: { resp: { value: [{ id: 'X', displayName: 'Personal' }] } } });
+    const { G, props } = montar(); props.setProperty('TODO_REFRESH_TOKEN', 'REFRESCO-0');
+    const r = G.leerToDo_(hoyM);
+    chequear('si no existe la lista Clorofila lo dice, sin tirar', r.tareas.length === 0 && /No encuentro la lista Clorofila/.test(r.error), JSON.stringify(r));
+    const entSin = crear({ sheetsFalso: sheetsT }); const Gs = cargarCon(entSin);
+    entSin.PropertiesService.getScriptProperties().setProperty('TODO_REFRESH_TOKEN', 'x');
+    chequear('sin UrlFetchApp (falta el permiso) tampoco rompe', JSON.stringify(Gs.leerToDo_(hoyM)) === ERR, JSON.stringify(Gs.leerToDo_(hoyM)));
+  }
+  // --- conectar ---
+  {
+    sinPedidos(); guion = { [AUT + '/devicecode']: { metodo: 'post', resp: { user_code: 'ABCD1234', device_code: 'CODIGO-DISPOSITIVO', expires_in: 900, interval: 5, verification_uri: 'https://microsoft.com/devicelogin' } },
+      [AUT + '/token']: { metodo: 'post', resp: { error: 'authorization_pending' } } };
+    const { G, props } = montar();
+    G.conectarToDo();
+    const pd = pedidos[0];
+    chequear('conectarToDo pide el código con el cliente público y el alcance Tasks.ReadWrite offline_access',
+      /devicecode$/.test(pd.url) && pd.o.payload.client_id === '14d82eec-204b-4c2f-b7e8-296a70dab67e' && pd.o.payload.scope === 'Tasks.ReadWrite offline_access', JSON.stringify(pd));
+    chequear('guarda el device_code en las propiedades y escribe el código y la dirección en el registro, para que Leo lo tipee',
+      props.getProperty('TODO_DEVICE_CODE') === 'CODIGO-DISPOSITIVO' && registro.some(l => /ABCD1234/.test(l)) && registro.some(l => /microsoft\.com\/devicelogin/.test(l)), registro.join(' | '));
+    chequear('no escribe el device_code en el registro', !registro.some(l => /CODIGO-DISPOSITIVO/.test(l)), registro.join(' | '));
+    sinPedidos();
+    G.terminarToDo();
+    chequear('terminarToDo sin que Leo haya escrito el código todavía avisa y no guarda ninguna sesión',
+      !props.getProperty('TODO_REFRESH_TOKEN') && props.getProperty('TODO_DEVICE_CODE') === 'CODIGO-DISPOSITIVO' && registro.some(l => /Todavía no/.test(l)), registro.join(' | '));
+    guion = { [AUT + '/token']: { metodo: 'post', resp: { access_token: 'A', refresh_token: 'REFRESCO-NUEVO', expires_in: 3600 } } };
+    sinPedidos();
+    G.terminarToDo();
+    const pt = pedidos[0];
+    chequear('terminarToDo canjea el código y guarda el refresh_token; el device_code se borra',
+      props.getProperty('TODO_REFRESH_TOKEN') === 'REFRESCO-NUEVO' && !props.getProperty('TODO_DEVICE_CODE') &&
+      pt.o.payload.grant_type === 'urn:ietf:params:oauth:grant-type:device_code' && pt.o.payload.device_code === 'CODIGO-DISPOSITIVO', JSON.stringify(pt.o.payload));
+    chequear('y no escribe el refresh_token en el registro', !registro.some(l => /REFRESCO-NUEVO/.test(l)), registro.join(' | '));
+    let sinCodigo = '';
+    try { montar().G.terminarToDo(); } catch (e) { sinCodigo = e.message; }
+    chequear('terminarToDo sin haber pedido el código antes dice qué hacer', /conectarToDo/.test(sinCodigo), sinCodigo);
+  }
+  // --- tachar desde la app: doPost ---
+  {
+    sinPedidos();
+    const patch = (cod) => ({ [GRAPH + '/me/todo/lists/LISTA-CLORO-0001/tasks/[A-Za-z0-9_=-]+$']: { metodo: 'patch', codigo: cod || 200, resp: { id: 'x' } } });
+    guion = conectado(patch());
+    const { G, props } = montar(); props.setProperty('TODO_REFRESH_TOKEN', 'REFRESCO-0');
+    const post = (cuerpo, pin) => JSON.parse(G.doPost({ postData: { contents: JSON.stringify(Object.assign({ pin: pin === undefined ? PIN : pin }, cuerpo)) } }).getContent());
+    const parches = () => pedidos.filter(p => p.metodo === 'patch');
+    const ok = post({ accion: 'hecho', tipo: 'todo', id: 'TAREA-VIEJA-0001' });
+    chequear('hecho sobre una tarea del To Do hace un PATCH con status completed, sobre la lista Clorofila',
+      ok.ok === true && parches().length === 1 && parches()[0].url === GRAPH + '/me/todo/lists/LISTA-CLORO-0001/tasks/TAREA-VIEJA-0001' &&
+      JSON.parse(parches()[0].o.payload).status === 'completed' && /^Bearer ACCESO-1$/.test(parches()[0].o.headers.Authorization), JSON.stringify(parches().map(p => [p.url, p.o.payload])));
+    chequear('y devuelve el estado nuevo, con el To Do releído', ok.ok && !!ok.estado.todo && ok.estado.forma === G.FORMA_ESTADO && !!ok.estado.agenda, JSON.stringify(ok).slice(0, 200));
+    sinPedidos();
+    const re = post({ accion: 'reabrir', tipo: 'todo', id: 'TAREA-VIEJA-0001' });
+    chequear('reabrir (Deshacer) hace PATCH con status notStarted', re.ok === true && parches().length === 1 && JSON.parse(parches()[0].o.payload).status === 'notStarted', JSON.stringify(parches().map(p => p.o.payload)));
+    sinPedidos();
+    ['', undefined, null, 'x', '../me/todo/lists', 'TAREA/OTRA/COSA-1', 'TAREA?x=1&y=2', 'TAREA CON ESPACIO', 'TAREA-VIEJA-0001\n', 'a'.repeat(401), 12345678, ['TAREA-VIEJA-0001'], { id: 'TAREA-VIEJA-0001' }].forEach(id => {
+      const r = post({ accion: 'hecho', tipo: 'todo', id });
+      chequear('un id inválido (' + String(JSON.stringify(id)).slice(0, 30) + ') no toca el To Do', r.ok === false && parches().length === 0, JSON.stringify(r).slice(0, 120));
+    });
+    chequear('ni siquiera se pidió el token o la lista con un id inválido', pedidos.length === 0, pedidos.map(p => p.url).join());
+    const mal = post({ accion: 'hecho', tipo: 'todo', id: 'TAREA-VIEJA-0001' }, '000000');
+    chequear('con el PIN equivocado no hay ningún pedido a Microsoft', mal.ok === false && pedidos.length === 0, JSON.stringify(mal));
+    // una lista Clorofila que no existe: no se parcha nada
+    sinPedidos();
+    guion = conectado(Object.assign(patch(), { [GRAPH + '/me/todo/lists\\?']: { resp: { value: [{ id: 'LISTA-OTRA-0001', displayName: 'Personal' }] } } }));
+    const m2 = montar(); m2.props.setProperty('TODO_REFRESH_TOKEN', 'REFRESCO-0');
+    const r2 = JSON.parse(m2.G.doPost({ postData: { contents: JSON.stringify({ pin: PIN, accion: 'hecho', tipo: 'todo', id: 'TAREA-VIEJA-0001' }) } }).getContent());
+    chequear('sin la lista Clorofila no se parcha nada (nunca una tarea de otra lista)', r2.ok === false && parches().length === 0 && /No encuentro la lista Clorofila/.test(r2.error), JSON.stringify(r2));
+    // 404 y fallas
+    sinPedidos();
+    guion = conectado(patch(404));
+    const m3 = montar(); m3.props.setProperty('TODO_REFRESH_TOKEN', 'REFRESCO-0');
+    const r3 = JSON.parse(m3.G.doPost({ postData: { contents: JSON.stringify({ pin: PIN, accion: 'hecho', tipo: 'todo', id: 'TAREA-AJENA-0001' }) } }).getContent());
+    chequear('una tarea que no está en la lista (404) da un aviso y la app sigue', r3.ok === false && /ya no está en la lista Clorofila/.test(r3.error), JSON.stringify(r3));
+    guion = conectado(patch(500));
+    const m4 = montar(); m4.props.setProperty('TODO_REFRESH_TOKEN', 'REFRESCO-0');
+    const r4 = JSON.parse(m4.G.doPost({ postData: { contents: JSON.stringify({ pin: PIN, accion: 'hecho', tipo: 'todo', id: 'TAREA-VIEJA-0001' }) } }).getContent());
+    chequear('si Microsoft falla (500) lo dice en castellano', r4.ok === false && /^No pude actualizar el To Do/.test(r4.error), JSON.stringify(r4));
+    const m5 = montar();
+    const r5 = JSON.parse(m5.G.doPost({ postData: { contents: JSON.stringify({ pin: PIN, accion: 'hecho', tipo: 'todo', id: 'TAREA-VIEJA-0001' }) } }).getContent());
+    chequear('sin sesión de Microsoft dice que el To Do no está conectado', r5.ok === false && /El To Do no está conectado/.test(r5.error), JSON.stringify(r5));
+  }
+  // --- todo lo que sale a la red ---
+  {
+    const permitidos = /^https:\/\/(login\.microsoftonline\.com\/common\/oauth2\/v2\.0\/(devicecode|token)|graph\.microsoft\.com\/v1\.0\/me\/todo\/lists[^ ]*)$/;
+    // pedidos de todas las corridas de arriba
+    const fuera = pedidos.filter(p => !permitidos.test(p.url) || ['get', 'post', 'patch'].indexOf(p.metodo) === -1);
+    chequear('todos los pedidos de esta prueba fueron a Microsoft, y solo get, post o patch (nunca delete)', fuera.length === 0 && pedidos.length > 0, JSON.stringify(fuera.map(p => p.metodo + ' ' + p.url)));
+    sinPedidos(); guion = conectado(); const m = montar(); m.props.setProperty('TODO_REFRESH_TOKEN', 'R'); m.G.leerToDo_(hoyM);
+    const sale = pedidos.map(p => p.metodo + ' ' + p.url.replace(/\?.*/, ''));
+    chequear('leer el To Do solo hace get a las listas, get a las tareas de Clorofila y la renovación del token',
+      sale.every(x => /^(post .*\/token|get .*\/me\/todo\/lists|get .*\/lists\/LISTA-CLORO-0001\/tasks)$/.test(x)), sale.join(' | '));
+  }
+  // --- doGet manda estado.todo ---
+  {
+    sinPedidos(); guion = conectado();
+    const { G, props } = montar(); props.setProperty('TODO_REFRESH_TOKEN', 'REFRESCO-0');
+    const r = JSON.parse(G.doGet({ parameter: { formato: 'json', pin: PIN } }).getContent());
+    chequear('doGet manda estado.todo con las tareas', r.ok === true && r.estado.todo.tareas.length === 2, JSON.stringify(r).slice(0, 200));
+    sinPedidos(); guion = conectado({ [AUT + '/token']: { metodo: 'post', codigo: 400, resp: { error: 'invalid_grant' } } });
+    const m = montar(); m.props.setProperty('TODO_REFRESH_TOKEN', 'REFRESCO-0');
+    const r2 = JSON.parse(m.G.doGet({ parameter: { formato: 'json', pin: PIN } }).getContent());
+    chequear('si el To Do falla, doGet responde bien igual, con todo lo demás y el aviso', r2.ok === true && r2.estado.todo.error === 'No pude leer el To Do.' && r2.estado.ediciones.length > 0, JSON.stringify(r2).slice(0, 200));
+    const m3 = montar();
+    const r3 = JSON.parse(m3.G.doGet({ parameter: { formato: 'json', pin: PIN } }).getContent());
+    chequear('sin conectar, doGet manda {conectado:false}', r3.ok === true && JSON.stringify(r3.estado.todo) === '{"conectado":false}', JSON.stringify(r3.estado.todo));
+  }
 }
 
 console.log('\n' + (fallas === 0 ? 'LECTURA VERIFICADA' : fallas + ' FALLAS'));

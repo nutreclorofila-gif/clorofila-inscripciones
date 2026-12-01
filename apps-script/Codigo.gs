@@ -1,7 +1,10 @@
 /**
  * Clorofila — Inscripciones en el celu
  * ------------------------------------
- * App web SOLO LECTURA. No escribe nada en la planilla.
+ * App web de lectura, con UNA sola escritura: poner Hecho (o volver a Pendiente)
+ * en la columna E de la pestaña Recordatorios, desde la pantalla Tareas. Todo lo
+ * demás de la planilla es de solo lectura. Además lee el calendario de Leo y su
+ * lista «Clorofila» de Microsoft To Do, y puede marcar tareas de esa lista.
  * Lee la Master Sheet y arma el estado de cada edición: cupos, plata y gente.
  *
  * Se despliega como "Aplicación web". La implementación ya existe: se actualiza
@@ -34,7 +37,7 @@ var ID_PLANILLA = '1C3UfC__jr3F0x_XWp5lRvL47MLjQqOwTa9wURKuXZBQ';
  * gana, pierde o cambia un campo que la página lee. verificar.sh controla que
  * los dos números sean iguales.
  */
-var FORMA_ESTADO = 5;
+var FORMA_ESTADO = 6;
 
 /**
  * Precios de referencia. Solo se usan para calcular SALDO del curso de cocina,
@@ -121,9 +124,9 @@ var HOJA_EVENTOS = 'Eventos y empresas';
 /**
  * Las respuestas de Leo a los recordatorios, escritas desde la app (pedido suyo,
  * 5/10/2026: «decir que Paula puede hacer octubre y noviembre, y que Claude lo
- * sepa»). Van a las propiedades del script y NO a la planilla: la app tiene
- * permiso de solo lectura sobre la planilla y así sigue. Las sesiones de Claude
- * las leen con local/respuestas.js, hacen lo que dicen y ponen Hecho.
+ * sepa»). Van a las propiedades del script y NO a la planilla: la única celda
+ * que la app escribe es el Estado de un recordatorio (ver escribirEstadoRecordatorio_).
+ * Las sesiones de Claude las leen con local/respuestas.js, hacen lo que dicen y ponen Hecho.
  */
 var PROP_RESPUESTA = 'respuesta:';
 var MAX_LARGO_RESPUESTA = 1000;
@@ -148,7 +151,7 @@ function explicarError(err) {
   var m = String((err && err.message) || err || 'Error desconocido');
 
   // Los mensajes que escribe esta app ya están en castellano y ya explican.
-  if (/^(PIN|El PIN|Falta configurar|Demasiados intentos|No encuentro|Escribí el PIN)/.test(m)) return m;
+  if (/^(PIN|El PIN|Falta configurar|Demasiados intentos|No encuentro|Escribí el PIN|Ese recordatorio|Esa tarea|El To Do|No pude|La app)/.test(m)) return m;
 
   var causas = [
     [/unable to parse range|invalid range|rango/i,
@@ -191,6 +194,9 @@ function doGet(e) {
       // La agenda va afuera de construirEstado, que es puro y se prueba con datos
       // falsos: leer el calendario necesita Google y su propio permiso.
       estado.agenda = leerAgendaHoy_(new Date());
+      // Igual que la agenda: el To Do vive en Microsoft, no en la planilla, y si
+      // no se puede leer la app sigue andando con el aviso.
+      estado.todo = leerToDo_(new Date());
       salida = { ok: true, estado: estado };
     } catch (err) {
       salida = { ok: false, error: explicarError(err) };
@@ -213,10 +219,16 @@ function doGet(e) {
 }
 
 /**
- * Lo único que la app escribe: la respuesta de Leo a un recordatorio. Pide el
- * PIN igual que la lectura, y solo toca las propiedades del script (nunca la
- * planilla). Va por POST para que el texto no viaje en la dirección. Devuelve
- * el estado nuevo, así la app lo muestra sin otro pedido.
+ * Lo que la app escribe, y nada más:
+ *  - 'responder': la respuesta de Leo a un recordatorio (va a las propiedades
+ *    del script, no a la planilla);
+ *  - 'hecho' / 'reabrir' de tipo 'recordatorio': el Estado (columna E) de UNA fila
+ *    de la pestaña Recordatorios, por la única función de escritura de este
+ *    archivo (escribirEstadoRecordatorio_);
+ *  - 'hecho' / 'reabrir' de tipo 'todo': completar o reabrir una tarea de la lista
+ *    «Clorofila» de Microsoft To Do.
+ * Pide el PIN igual que la lectura. Va por POST para que el texto no viaje en la
+ * dirección. Devuelve el estado nuevo, así la app lo muestra sin otro pedido.
  */
 function doPost(e) {
   var salida;
@@ -224,18 +236,31 @@ function doPost(e) {
     var d = {};
     try { d = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (x) {}
     verificarPin(d.pin);
-    if (d.accion !== 'responder') throw new Error('La app pidió algo que el servidor no hace.');
-    var crudo = leerPlanilla();
-    var props = PropertiesService.getScriptProperties();
-    var cambio = cambioDeRespuesta(leerRecordatorios((crudo.extras || {})[HOJA_RECORDATORIOS]),
-                                   crudo.respuestas, d.clave, d.texto, new Date());
-    cambio.borrar.forEach(function (k) { props.deleteProperty(PROP_RESPUESTA + k); });
-    if (cambio.guardar) props.setProperty(PROP_RESPUESTA + cambio.clave, JSON.stringify(cambio.guardar));
-    crudo.respuestas = leerRespuestas();
+    var crudo;
+    if (d.accion === 'responder') {
+      crudo = leerPlanilla();
+      var props = PropertiesService.getScriptProperties();
+      var cambio = cambioDeRespuesta(leerRecordatorios((crudo.extras || {})[HOJA_RECORDATORIOS]),
+                                     crudo.respuestas, d.clave, d.texto, new Date());
+      cambio.borrar.forEach(function (k) { props.deleteProperty(PROP_RESPUESTA + k); });
+      if (cambio.guardar) props.setProperty(PROP_RESPUESTA + cambio.clave, JSON.stringify(cambio.guardar));
+      crudo.respuestas = leerRespuestas();
+    } else if ((d.accion === 'hecho' || d.accion === 'reabrir') && d.tipo === 'recordatorio') {
+      cambiarRecordatorio_(d.accion, d.fila, d.clave);
+      // Se vuelve a leer DESPUÉS de escribir: el estado que se devuelve tiene que
+      // mostrar el cambio, no la planilla de antes.
+      crudo = leerPlanilla();
+    } else if ((d.accion === 'hecho' || d.accion === 'reabrir') && d.tipo === 'todo') {
+      cambiarToDo_(d.accion, d.id);
+      crudo = leerPlanilla();
+    } else {
+      throw new Error('La app pidió algo que el servidor no hace.');
+    }
     var estadoNuevo = paraElTelefono(construirEstado(crudo));
     // Igual que en doGet: la respuesta trae el estado completo y la página lo
     // reemplaza entero, así que sin la agenda desaparecería al responder.
     estadoNuevo.agenda = leerAgendaHoy_(new Date());
+    estadoNuevo.todo = leerToDo_(new Date());
     salida = { ok: true, estado: estadoNuevo };
   } catch (err) {
     salida = { ok: false, error: explicarError(err) };
@@ -338,12 +363,12 @@ function configurarPin() {
 /**
  * Lee la planilla con la API de Sheets (servicio avanzado "Sheets").
  *
- * NO se usa SpreadsheetApp: `SpreadsheetApp.openById` exige el scope
- * `.../auth/spreadsheets`, que da permiso de LECTURA Y ESCRITURA sobre todas las
- * planillas de la cuenta. Esta app no escribe nada y no tiene por qué poder
- * hacerlo: la Master Sheet es el corazón del negocio. El servicio avanzado sí
- * funciona con `spreadsheets.readonly`, así que un error de código —o alguien
- * que edite el script— no puede tocar un solo dato.
+ * NO se usa SpreadsheetApp: es más cómodo para escribir y no hace falta. Desde
+ * que la app puede marcar Hecho un recordatorio (1/12) el permiso es
+ * `.../auth/spreadsheets`, que para Google es lectura Y escritura sobre todas las
+ * planillas de la cuenta (no existe uno más chico). Lo que lo compensa es que la
+ * ÚNICA escritura del código es escribirEstadoRecordatorio_ —una celda, con dos
+ * valores posibles— y probar-codigo.js falla si aparece otra.
  */
 function leerPlanilla() {
   var meta = Sheets.Spreadsheets.get(ID_PLANILLA, { fields: 'sheets.properties.title' });
@@ -975,6 +1000,7 @@ function construirEstado(crudo, ahora) {
   var eventos = leerEventos((crudo.extras || {})[HOJA_EVENTOS], hoy);
   var alertas = detectarAlertas(ediciones, filas, usadas, hoy, duplicadas, espera, gift, cuotas, sinMes, visitas, recordatorios, eventos);
   var hoyEnElEstudio = armarHoyEnElEstudio(visitas, recordatorios, filas, hoy);
+  var tareasDeLaPlanilla = recordatoriosParaTareas(recordatorios, filas);
 
   return {
     forma: FORMA_ESTADO,
@@ -986,6 +1012,7 @@ function construirEstado(crudo, ahora) {
     giftCards: gift,
     eventos: eventos,
     hoyEnElEstudio: hoyEnElEstudio,
+    recordatorios: tareasDeLaPlanilla,
     fueraDeCupo: listarFueraDeCupo(filas, usadas, hoy),
     tikzet: resumirTikzet(ediciones),
     resumen: {
@@ -1076,6 +1103,11 @@ function paraElTelefono(estado) {
     return { que: tapar(r.que), hora: tapar(r.hora) };
   });
   copia.hoyEnElEstudio = hoyEstudio;
+  // Los recordatorios de la pantalla Tareas también son texto escrito a mano. La
+  // fila y la clave NO se tapan: son con lo que el servidor reconoce cuál es.
+  copia.recordatorios = (copia.recordatorios || []).map(function (r) {
+    return { fila: r.fila, que: tapar(r.que), dia: r.dia, hora: tapar(r.hora), clave: r.clave };
+  });
   return copia;
 }
 
@@ -1188,6 +1220,306 @@ function armarAgenda(lista) {
     return { titulo: taparMails(taparNumeros(e.titulo)), todoElDia: e.todoElDia,
              hora: e.todoElDia ? '' : e.hora, horaFin: e.todoElDia ? '' : e.horaFin };
   });
+}
+
+/* ======================================================================
+   TAREAS: recordatorios de la planilla (con ✓) y To Do de Microsoft
+   ====================================================================== */
+
+/**
+ * Los recordatorios que siguen en juego para la pantalla Tareas: pendientes, sin
+ * que Leo los haya respondido (esos ya los hace Claude), y sin el «aprobar en
+ * Tikzet» que ya se aprobó. Son los mismos filtros de las alertas, así Tareas y
+ * Alertas no se contradicen. Solo lo que la pantalla usa: fila y clave son con lo
+ * que el servidor reconoce cuál marcar.
+ */
+function recordatoriosParaTareas(recordatorios, filas) {
+  return (recordatorios || []).filter(function (r) {
+    return r.estado === 'pendiente' && !r.respuesta && !tikzetYaAprobado(r, filas);
+  }).map(function (r) {
+    return { fila: r.fila, que: r.que, dia: r.dia || '', hora: r.hora, clave: r.clave };
+  });
+}
+
+var COLUMNA_ESTADO_RECORDATORIO = 'E';
+var VALORES_ESTADO_RECORDATORIO = ['Hecho', 'Pendiente'];
+var ERROR_RECORDATORIO_CAMBIO = 'Ese recordatorio cambió en la planilla; tocá Actualizar';
+
+/** Una fila de datos de la planilla: entero de 2 en adelante (la 1 es el encabezado). */
+function esFilaDeDatos_(fila) {
+  return typeof fila === 'number' && isFinite(fila) && Math.floor(fila) === fila && fila >= 2;
+}
+
+/**
+ * LA ÚNICA ESCRITURA EN LA PLANILLA de toda la app. Cambia una sola celda: el
+ * Estado (columna E) de una fila de la pestaña Recordatorios, a «Hecho» o a
+ * «Pendiente» (Deshacer). Valida todo ella misma, sin confiar en quien la llama:
+ * un error de código más arriba no puede escribir en otra pestaña, otra columna,
+ * la fila del encabezado ni otro valor. USER_ENTERED para que la celda quede
+ * como si Leo la hubiera escrito (con RAW pisaba el formato de la lista
+ * desplegable). El permiso `spreadsheets` es todo o nada para Google; este es el
+ * cerrojo chico que lo compensa, y probar-codigo.js controla que no haya otra
+ * escritura en el archivo.
+ */
+function escribirEstadoRecordatorio_(hoja, columna, fila, valor) {
+  if (normalizarNombre(hoja) !== normalizarNombre(HOJA_RECORDATORIOS)) {
+    throw new Error('La app solo escribe en la pestaña ' + HOJA_RECORDATORIOS + '.');
+  }
+  if (columna !== COLUMNA_ESTADO_RECORDATORIO) {
+    throw new Error('La app solo escribe en la columna ' + COLUMNA_ESTADO_RECORDATORIO + ' (Estado).');
+  }
+  if (!esFilaDeDatos_(fila)) throw new Error('La app no escribe en esa fila.');
+  if (VALORES_ESTADO_RECORDATORIO.indexOf(valor) === -1) {
+    throw new Error('La app solo escribe Hecho o Pendiente.');
+  }
+  Sheets.Spreadsheets.Values.update({ values: [[valor]] }, ID_PLANILLA,
+    "'" + HOJA_RECORDATORIOS + "'!" + COLUMNA_ESTADO_RECORDATORIO + fila,
+    { valueInputOption: 'USER_ENTERED' });
+}
+
+/**
+ * Parte pura de «Hecho» y «Deshacer»: con la fila tal como está AHORA en la
+ * planilla (A a E) decide qué escribir, o corta. Corta si el Qué de esa fila ya no
+ * es el recordatorio que Leo tocó (alguien reordenó o borró filas: sin esto se
+ * marcaba OTRA tarea), y si alguien lo pasó a Cancelado o Delegado, para no pisar
+ * esa decisión. Hecho sobre Hecho y Pendiente sobre Pendiente no son un error.
+ */
+function valorNuevoDeRecordatorio(accion, fila, clave) {
+  var f = fila || [];
+  if (typeof clave !== 'string' || !clave || normalizarNombre(f[0]) !== clave) throw new Error(ERROR_RECORDATORIO_CAMBIO);
+  var e = normalizarNombre(f[4]);
+  var actual = /^hech/.test(e) ? 'hecho' : /^cancel|^anul/.test(e) ? 'cancelado' : /^deleg/.test(e) ? 'delegado' : 'pendiente';
+  if (actual === 'cancelado' || actual === 'delegado') throw new Error(ERROR_RECORDATORIO_CAMBIO);
+  if (accion === 'hecho') return 'Hecho';
+  if (accion === 'reabrir') return 'Pendiente';
+  throw new Error('La app pidió algo que el servidor no hace.');
+}
+
+/** Relee la fila, comprueba que sigue siendo ese recordatorio y recién ahí escribe. */
+function cambiarRecordatorio_(accion, fila, clave) {
+  if (!esFilaDeDatos_(fila)) throw new Error(ERROR_RECORDATORIO_CAMBIO);
+  var r = Sheets.Spreadsheets.Values.get(ID_PLANILLA,
+    "'" + HOJA_RECORDATORIOS + "'!A" + fila + ':E' + fila, { valueRenderOption: 'FORMATTED_VALUE' });
+  var valor = valorNuevoDeRecordatorio(accion, (r.values || [])[0], clave);
+  escribirEstadoRecordatorio_(HOJA_RECORDATORIOS, COLUMNA_ESTADO_RECORDATORIO, fila, valor);
+  return valor;
+}
+
+/**
+ * Para correr UNA vez desde el editor (Ejecutar → autorizarEscritura): hace que
+ * Google pida el permiso nuevo sobre la planilla (ya no es solo lectura). Solo
+ * lee el título de la planilla; no cambia nada.
+ */
+function autorizarEscritura() {
+  Logger.log('Planilla autorizada: ' + Sheets.Spreadsheets.get(ID_PLANILLA, { fields: 'properties.title' }).properties.title);
+}
+
+/* ---------- Microsoft To Do (lista «Clorofila») ---------- */
+
+// Cliente público de Microsoft para Graph («Microsoft Graph Command Line Tools»),
+// el mismo que usa la herramienta local de la secretaria. La sesión de este
+// servidor es PROPIA: su refresh_token vive en las propiedades del script y no se
+// comparte con la de la compu.
+var MS_CLIENT_ID = '14d82eec-204b-4c2f-b7e8-296a70dab67e';
+var MS_AUTORIDAD = 'https://login.microsoftonline.com/common/oauth2/v2.0';
+var MS_ALCANCE = 'Tasks.ReadWrite offline_access';
+var MS_GRAPH = 'https://graph.microsoft.com/v1.0';
+var MS_PAGINAS_MAXIMAS = 5;
+var NOMBRE_LISTA_TODO = 'clorofila';
+var PROP_TODO_REFRESH = 'TODO_REFRESH_TOKEN';
+var PROP_TODO_CODIGO = 'TODO_DEVICE_CODE';
+var CACHE_TODO_ACCESO = 'todo_acceso';
+var ERROR_TODO_LEER = 'No pude leer el To Do.';
+// Los ids de Graph son texto en base64 con - y _ (a veces =). Sirve para no
+// armar una dirección con lo que mande cualquiera que tenga el PIN.
+var ID_TAREA_TODO = /^[A-Za-z0-9_\-=]{8,400}$/;
+
+/** El único lugar que habla con Microsoft: todo pedido sale por acá. */
+function pedirAMicrosoft_(url, opciones) {
+  var o = opciones || {};
+  o.muteHttpExceptions = true;
+  var resp = UrlFetchApp.fetch(url, o);
+  var cuerpo = {};
+  try { cuerpo = JSON.parse(resp.getContentText() || '{}'); } catch (x) {}
+  return { codigo: resp.getResponseCode(), cuerpo: cuerpo };
+}
+
+/**
+ * PASO 1 para conectar el To Do (se corre UNA vez desde el editor, y otra vez si
+ * Microsoft cierra la sesión): pide un código de dispositivo. Lo escribe en el
+ * registro de ejecución; Leo lo tipea en microsoft.com/devicelogin con su cuenta.
+ */
+function conectarToDo() {
+  var r = pedirAMicrosoft_(MS_AUTORIDAD + '/devicecode', {
+    method: 'post', payload: { client_id: MS_CLIENT_ID, scope: MS_ALCANCE } });
+  if (!r.cuerpo.user_code || !r.cuerpo.device_code) {
+    throw new Error('Microsoft no dio el código: ' + (r.cuerpo.error_description || r.codigo));
+  }
+  PropertiesService.getScriptProperties().setProperty(PROP_TODO_CODIGO, r.cuerpo.device_code);
+  Logger.log('CÓDIGO: ' + r.cuerpo.user_code);
+  Logger.log('Entrá a https://microsoft.com/devicelogin, escribí ese código e iniciá sesión con la cuenta del To Do.');
+  Logger.log('Después volvé acá y ejecutá terminarToDo(). El código dura unos 15 minutos.');
+}
+
+/** PASO 2: canjea el código ya escrito por la sesión y guarda el refresh_token. */
+function terminarToDo() {
+  var props = PropertiesService.getScriptProperties();
+  var codigo = props.getProperty(PROP_TODO_CODIGO);
+  if (!codigo) throw new Error('Primero ejecutá conectarToDo() y escribí el código en Microsoft.');
+  var r = pedirAMicrosoft_(MS_AUTORIDAD + '/token', {
+    method: 'post', payload: { grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
+                               client_id: MS_CLIENT_ID, device_code: codigo } });
+  if (r.cuerpo.error === 'authorization_pending') {
+    Logger.log('Todavía no escribiste el código en microsoft.com/devicelogin. Hacelo y volvé a ejecutar terminarToDo().');
+    return;
+  }
+  if (!r.cuerpo.refresh_token) {
+    throw new Error('No se pudo conectar el To Do: ' + (r.cuerpo.error_description || r.cuerpo.error || r.codigo) +
+                    '. Ejecutá conectarToDo() de nuevo.');
+  }
+  props.setProperty(PROP_TODO_REFRESH, r.cuerpo.refresh_token);
+  props.deleteProperty(PROP_TODO_CODIGO);
+  CacheService.getScriptCache().remove(CACHE_TODO_ACCESO);
+  Logger.log('To Do conectado.');
+}
+
+/**
+ * El token para hablar con Graph, o null si no hay sesión o Microsoft la rechazó
+ * (en ese caso la app sigue andando sin To Do). Se guarda unos minutos en la
+ * memoria del script, y si Microsoft devuelve un refresh_token distinto se
+ * guarda el nuevo: el viejo deja de servir.
+ */
+function tokenToDo_() {
+  var props = PropertiesService.getScriptProperties();
+  var refresh = props.getProperty(PROP_TODO_REFRESH);
+  if (!refresh) return null;
+  var cache = CacheService.getScriptCache();
+  var guardado = cache.get(CACHE_TODO_ACCESO);
+  if (guardado) return guardado;
+  var r = pedirAMicrosoft_(MS_AUTORIDAD + '/token', {
+    method: 'post', payload: { grant_type: 'refresh_token', client_id: MS_CLIENT_ID,
+                               refresh_token: refresh, scope: MS_ALCANCE } });
+  if (!r.cuerpo.access_token) return null;
+  if (r.cuerpo.refresh_token && r.cuerpo.refresh_token !== refresh) {
+    props.setProperty(PROP_TODO_REFRESH, r.cuerpo.refresh_token);
+  }
+  cache.put(CACHE_TODO_ACCESO, r.cuerpo.access_token,
+            Math.max(60, Math.min(Number(r.cuerpo.expires_in || 3600) - 120, 3000)));
+  return r.cuerpo.access_token;
+}
+
+/** GET a Graph con paginación (hasta MS_PAGINAS_MAXIMAS páginas). Devuelve la lista de «value». */
+function leerDeGraph_(token, ruta) {
+  var todo = [];
+  var url = MS_GRAPH + ruta;
+  for (var i = 0; i < MS_PAGINAS_MAXIMAS && url; i++) {
+    // Con este encabezado Graph devuelve las fechas en hora de Montevideo; sin él
+    // las manda en UTC y armarToDo también lo sabe convertir.
+    var r = pedirAMicrosoft_(url, { method: 'get', headers: {
+      Authorization: 'Bearer ' + token, Prefer: 'outlook.timezone="America/Montevideo"' } });
+    if (r.codigo !== 200) throw new Error(ERROR_TODO_LEER);
+    todo = todo.concat(r.cuerpo.value || []);
+    url = r.cuerpo['@odata.nextLink'] || null;
+  }
+  return todo;
+}
+
+/** La lista «Clorofila» entre las listas de Graph (sin importar mayúsculas ni acentos), o null. */
+function buscarListaToDo(listas) {
+  var l = (listas || []).filter(function (x) {
+    return x && normalizarNombre(x.displayName) === NOMBRE_LISTA_TODO && x.id;
+  })[0];
+  return l || null;
+}
+
+/**
+ * El vencimiento de Graph ({dateTime, timeZone}) como dd/mm/aaaa en hora de
+ * Montevideo, o '' si no tiene. En UTC se pasa a hora de Montevideo (UTC-3, sin
+ * horario de verano desde 2015): una tarea que vence «el 2» llega como las 03:00
+ * UTC del 2 y como las 00:00 del 2 si se pidió ya en hora local.
+ */
+function fechaDeVencimiento(v) {
+  var m = v && String(v.dateTime || '').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  if (!m) return '';
+  var d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5])));
+  if (!v.timeZone || v.timeZone === 'UTC') d = new Date(d.getTime() - 3 * 60 * 60 * 1000);
+  var dd = function (n) { return (n < 10 ? '0' : '') + n; };
+  return dd(d.getUTCDate()) + '/' + dd(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear();
+}
+
+/** dd/mm/aaaa → Date a medianoche local, o null. */
+function fechaDeDia_(dma) {
+  var m = String(dma || '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  return m ? new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])) : null;
+}
+
+/**
+ * Parte pura del To Do (se prueba sin Microsoft): del JSON de tareas de Graph
+ * deja las que siguen sin completar y con título, con título, id, vencimiento
+ * (dd/mm/aaaa) e importance, y las ordena: primero las importantes y las
+ * vencidas, después por vencimiento, las sin fecha al final, y a igualdad como
+ * vinieron. Los títulos pasan por taparMails y taparNumeros porque la lista
+ * queda guardada en el teléfono.
+ */
+function armarToDo(tareas, hoy) {
+  var dia0 = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+  var lista = (tareas || []).filter(function (t) {
+    return t && t.status !== 'completed' && t.id && String(t.title || '').trim() !== '';
+  }).map(function (t, i) {
+    var vence = fechaDeVencimiento(t.dueDateTime);
+    var f = fechaDeDia_(vence);
+    return { id: String(t.id), titulo: taparMails(taparNumeros(String(t.title).trim())), vence: vence,
+             importance: t.importance || 'normal', _urgente: t.importance === 'high' || (!!f && f < dia0),
+             _t: f ? f.getTime() : Infinity, _i: i };
+  });
+  lista.sort(function (a, b) {
+    if (a._urgente !== b._urgente) return a._urgente ? -1 : 1;
+    if (a._t !== b._t) return a._t < b._t ? -1 : 1;
+    return a._i - b._i;
+  });
+  return lista.map(function (t) {
+    return { id: t.id, titulo: t.titulo, vence: t.vence, importance: t.importance };
+  });
+}
+
+/**
+ * Lo que va en estado.todo: {conectado:false} si nunca se conectó, {tareas:[…]}
+ * con las pendientes de la lista «Clorofila», o {tareas:[], error} si algo falló
+ * (sin sesión, sin red, sin la lista). Nunca tira: sin To Do la app anda igual.
+ */
+function leerToDo_(hoy) {
+  try {
+    if (!PropertiesService.getScriptProperties().getProperty(PROP_TODO_REFRESH)) return { conectado: false };
+    var token = tokenToDo_();
+    if (!token) throw new Error(ERROR_TODO_LEER);
+    var lista = buscarListaToDo(leerDeGraph_(token, '/me/todo/lists?$top=100'));
+    if (!lista) return { tareas: [], error: 'No encuentro la lista Clorofila en el To Do.' };
+    var crudas = leerDeGraph_(token, '/me/todo/lists/' + encodeURIComponent(lista.id) + '/tasks?$top=100&$filter=' +
+      encodeURIComponent("status ne 'completed'"));
+    return { tareas: armarToDo(crudas, hoy || new Date()) };
+  } catch (err) {
+    return { tareas: [], error: ERROR_TODO_LEER };
+  }
+}
+
+/**
+ * Completa o reabre una tarea del To Do. Solo toca tareas de la lista
+ * «Clorofila»: la dirección se arma con el id de ESA lista, así un id de otra
+ * lista da 404 y no cambia nada. Nunca borra.
+ */
+function cambiarToDo_(accion, id) {
+  // Solo texto: String(12345678) o String(['x']) pasarían la expresión sin ser un id.
+  if (typeof id !== 'string' || !ID_TAREA_TODO.test(id)) throw new Error('Esa tarea no es válida.');
+  var token = tokenToDo_();
+  if (!token) throw new Error('El To Do no está conectado o Microsoft cerró la sesión. Hay que ejecutar conectarToDo() de nuevo.');
+  var lista = buscarListaToDo(leerDeGraph_(token, '/me/todo/lists?$top=100'));
+  if (!lista) throw new Error('No encuentro la lista Clorofila en el To Do.');
+  var r = pedirAMicrosoft_(MS_GRAPH + '/me/todo/lists/' + encodeURIComponent(lista.id) + '/tasks/' + encodeURIComponent(id), {
+    method: 'patch', contentType: 'application/json',
+    headers: { Authorization: 'Bearer ' + token },
+    payload: JSON.stringify({ status: accion === 'hecho' ? 'completed' : 'notStarted' }) });
+  if (r.codigo === 404) throw new Error('Esa tarea ya no está en la lista Clorofila; tocá Actualizar.');
+  if (r.codigo !== 200) throw new Error('No pude actualizar el To Do.');
 }
 
 /**

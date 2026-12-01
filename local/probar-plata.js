@@ -1209,13 +1209,12 @@ caso(
   () => { try { G.cambioDeRespuesta(recsP, {}, 'uno', 'a'.repeat(1001), AHORA); return 'la aceptó'; } catch (e) { return /muy larga/.test(e.message) || e.message; } }
 );
 caso(
-  'la app sigue sin permiso para escribir (planilla ni calendario)',
-  'responder no puede costar el permiso de solo lectura: las respuestas van a las propiedades del script',
+  'los permisos son exactamente los tres que la app necesita: planilla, calendario solo lectura y pedidos a Microsoft',
+  'desde el 1/12 la planilla pasa de spreadsheets.readonly a spreadsheets (para marcar Hecho): Google no tiene un permiso más chico. El calendario sigue solo de lectura y UrlFetchApp pide script.external_request. Ningún permiso de más (drive, gmail, calendar a secas…)',
   () => {
     const m = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'apps-script', 'appsscript.json'), 'utf8'));
-    // Desde el 1/12 también lee el calendario (la agenda de Hoy), pero solo leer:
-    // ningún permiso de los dos puede escribir.
-    const esperados = ['https://www.googleapis.com/auth/calendar.readonly', 'https://www.googleapis.com/auth/spreadsheets.readonly'];
+    const esperados = ['https://www.googleapis.com/auth/calendar.readonly', 'https://www.googleapis.com/auth/script.external_request',
+                       'https://www.googleapis.com/auth/spreadsheets'];
     return (JSON.stringify(m.oauthScopes.slice().sort()) === JSON.stringify(esperados)) || JSON.stringify(m.oauthScopes);
   }
 );

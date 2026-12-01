@@ -35,7 +35,7 @@ const conocidas = new Set(['function','if','for','while','switch','catch','retur
   'String','Number','Boolean','Array','Object','Math','Date','JSON','RegExp','Error','isFinite','isNaN',
   'parseFloat','parseInt','encodeURIComponent','decodeURIComponent',
   // servicios de Google que solo existen dentro de Apps Script
-  'Sheets','HtmlService','ContentService','PropertiesService','CacheService','Utilities','SpreadsheetApp']);
+  'Sheets','HtmlService','ContentService','PropertiesService','CacheService','Utilities','SpreadsheetApp','UrlFetchApp','Logger']);
 const metodos = new Set(['filter','map','forEach','reduce','some','every','indexOf','join','split','slice','replace',
   'match','test','trim','toLowerCase','toUpperCase','push','pop','sort','concat','keys','values','stringify','parse',
   'round','min','max','floor','ceil','abs','getTime','toISOString','charAt','getFullYear','getMonth','getDate',
@@ -60,7 +60,7 @@ const faltan = [...llamadas].filter(n => !declaradas.has(n) && !constantes.has(n
 chequear('todas las funciones que se llaman existen',
   faltan.length === 0, 'se llaman y no están declaradas: ' + faltan.join(', '));
 
-const entradas = ['doGet','doPost','configurarPin','autorizarCalendario'];  // las llama Google o se ejecutan desde el editor
+const entradas = ['doGet','doPost','configurarPin','autorizarCalendario','autorizarEscritura','conectarToDo','terminarToDo'];  // las llama Google o se ejecutan desde el editor
 const muertas = [...declaradas].filter(n => !llamadas.has(n) && entradas.indexOf(n) === -1);
 chequear('no hay funciones que no use nadie',
   muertas.length === 0, 'código muerto: ' + muertas.join(', '));
@@ -69,9 +69,40 @@ chequear('sigue sin usar SpreadsheetApp',
   !/SpreadsheetApp\s*\./.test(soloCodigo),
   'usarlo obliga a pedir permiso de ESCRITURA sobre todas las planillas de la cuenta');
 
-chequear('la app no escribe en la planilla',
-  !/Values\s*\.\s*(update|append|batchUpdate|clear)/i.test(soloCodigo),
-  'es una app de solo lectura: no puede tocar la planilla ni por accidente');
+// La app SÍ escribe en la planilla desde el 1/12 (poner Hecho a un recordatorio),
+// y Google no tiene un permiso más chico que `spreadsheets`. Lo que se cuida
+// ahora es que esa escritura sea UNA, en UNA función chica que valida pestaña,
+// columna, fila y valor (ver escribirEstadoRecordatorio_ y probar-lectura.js,
+// que la prueba funcionando). Cualquier otra forma de escribir tiene que fallar acá.
+const usosDeSheets = [...soloCodigo.matchAll(/Sheets\s*\.\s*Spreadsheets\s*\.\s*(?:Values\s*\.\s*)?([A-Za-z]+)/g)].map(m => m[0].replace(/\s+/g, ''));
+const permitidosSheets = ['Sheets.Spreadsheets.get', 'Sheets.Spreadsheets.Values.get', 'Sheets.Spreadsheets.Values.batchGet', 'Sheets.Spreadsheets.Values.update'];
+const raros = usosDeSheets.filter(u => permitidosSheets.indexOf(u) === -1);
+chequear('de la API de Sheets solo se usan get, batchGet y una escritura (update)',
+  raros.length === 0, 'usa además: ' + [...new Set(raros)].join(', ') + ' (append, batchUpdate, clear… no)');
+
+const llamadasUpdate = soloCodigo.match(/Values\s*\.\s*update\s*\(/g) || [];
+const cuerpoEscritura = (src.match(/function escribirEstadoRecordatorio_\([^)]*\)\s*\{[\s\S]*?\n\}\n/) || [''])[0];
+const soloCuerpo = cuerpoEscritura.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/.*/g, ' ');
+chequear('hay UNA sola escritura en la planilla (Values.update) y está dentro de escribirEstadoRecordatorio_',
+  llamadasUpdate.length === 1 && /Values\s*\.\s*update\s*\(/.test(soloCuerpo),
+  'escrituras en el código: ' + llamadasUpdate.length + (cuerpoEscritura ? '' : '; no encuentro la función'));
+chequear('la función de escritura valida la pestaña, la columna, la fila y el valor antes de escribir',
+  cuerpoEscritura !== '' && soloCuerpo.indexOf('Values') > soloCuerpo.indexOf('HOJA_RECORDATORIOS') &&
+  soloCuerpo.indexOf('Values') > soloCuerpo.indexOf('COLUMNA_ESTADO_RECORDATORIO') &&
+  soloCuerpo.indexOf('Values') > soloCuerpo.indexOf('esFilaDeDatos_') &&
+  soloCuerpo.indexOf('Values') > soloCuerpo.indexOf('VALORES_ESTADO_RECORDATORIO'),
+  'la escritura tiene que venir después de las cuatro validaciones');
+chequear('los valores permitidos son solo Hecho y Pendiente, y la columna es la E',
+  /var VALORES_ESTADO_RECORDATORIO = \['Hecho', 'Pendiente'\];/.test(src) && /var COLUMNA_ESTADO_RECORDATORIO = 'E';/.test(src),
+  'cambió lo que la app puede escribir');
+
+// Lo de Microsoft sale por UN solo lugar, y nunca a otro servidor.
+chequear('todo pedido a Microsoft sale por pedirAMicrosoft_ (una sola llamada a UrlFetchApp)',
+  (soloCodigo.match(/UrlFetchApp\s*\./g) || []).length === 1 && /function pedirAMicrosoft_[\s\S]*?UrlFetchApp\.fetch/.test(soloCodigo),
+  'una llamada suelta a UrlFetchApp puede ir a cualquier dirección');
+chequear('las direcciones de Microsoft son las de login.microsoftonline.com y graph.microsoft.com',
+  [...src.matchAll(/'(https?:\/\/[^']+)'/g)].map(m => m[1]).filter(u => !/^https:\/\/(login\.microsoftonline\.com|graph\.microsoft\.com)\//.test(u)).length === 0,
+  'hay una dirección que no es de Microsoft en el código');
 
 // El servidor no sirve ninguna página. Una página de HtmlService trae
 // google.script.run, y por ahí se puede llamar a leerPlanilla() sin el PIN.

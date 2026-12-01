@@ -701,18 +701,19 @@ console.log('\n--- Solapa Grupos (Eventos y empresas) ---');
     console.log('  ok    Inicio muestra las próximas fechas por orden, con los grupos confirmados, sin plata, y lleva a Cupos');
   } else { fallas++; console.log('  FALLA próximas fechas en Inicio: ' + ['Edicion Pronto','Grupo Medio','Edicion Tarde'].map(pi).join(', ') + ' / no van: ' + noVan.join(', ')); }
   corridos++;
-  const conMonto = cargarUI(Object.assign({}, conGrupos, { alertas: [{ nivel: 'alta', tipo: 'recordatorio', clave: 'k1', texto: 'CUOTA ATRASADA: Fulana Prueba debe la 3 ($4.800) — era para el 15/10, ¿se hizo?', detalle: 'x' }] })).vistaInicio();
-  if (!/\$/.test(conMonto) && /Fulana Prueba debe la 3/.test(conMonto)) console.log('  ok    un recordatorio con monto no muestra la plata en Pendientes de Inicio');
-  else { fallas++; console.log('  FALLA plata en Pendientes: ' + (conMonto.match(/[^>]*\$[^<]*/g) || []).join(' | ')); }
+  const recT = (fila, que) => ({ fila, que, dia: '15/10/2026', hora: '', clave: que.toLowerCase() });
+  const conMonto = cargarUI(Object.assign({}, conGrupos, { recordatorios: [recT(2, 'CUOTA ATRASADA: Fulana Prueba debe la 3 ($4.800)')] })).vistaTareas();
+  if (!/\$/.test(conMonto) && /Fulana Prueba debe la 3/.test(conMonto)) console.log('  ok    un recordatorio con monto no muestra la plata en Tareas');
+  else { fallas++; console.log('  FALLA plata en Tareas: ' + (conMonto.match(/[^>]*\$[^<]*/g) || []).join(' | ')); }
   // 23/11: «Google Ads suspendido (US$ 5,44)» salía «(USun monto)» y «$U 10.000» quedaba a la vista.
   corridos++;
-  const otrasMonedas = cargarUI(Object.assign({}, conGrupos, { alertas: [
-    { nivel: 'alta', tipo: 'recordatorio', clave: 'k2', texto: 'Google Ads suspendido por pago vencido (US$ 5,44): pagar para reactivar — HOY', detalle: 'x' },
-    { nivel: 'alta', tipo: 'recordatorio', clave: 'k3', texto: 'Meta Ads: se está por alcanzar el límite de $U 10.000 — HOY', detalle: 'x' },
-    { nivel: 'alta', tipo: 'recordatorio', clave: 'k4', texto: 'Cobrar a Mengana Prueba U$S 20 del brunch — HOY', detalle: 'x' }] })).vistaInicio();
+  const otrasMonedas = cargarUI(Object.assign({}, conGrupos, { recordatorios: [
+    recT(2, 'Google Ads suspendido por pago vencido (US$ 5,44): pagar para reactivar'),
+    recT(3, 'Meta Ads: se está por alcanzar el límite de $U 10.000'),
+    recT(4, 'Cobrar a Mengana Prueba U$S 20 del brunch')] })).vistaTareas();
   if (!/\$|USun|U\$S|\d+,\d\d|10\.000/.test(otrasMonedas) && /Google Ads suspendido por pago vencido: pagar/.test(otrasMonedas) && /límite de un monto/.test(otrasMonedas) && /Mengana Prueba un monto del brunch/.test(otrasMonedas)) {
-    console.log('  ok    US$, $U y U$S tampoco muestran la plata en Pendientes de Inicio');
-  } else { fallas++; console.log('  FALLA otras monedas en Pendientes: ' + (otrasMonedas.match(/(?:Google Ads|Meta Ads|Cobrar)[^<]*/g) || []).join(' | ')); }
+    console.log('  ok    US$, $U y U$S tampoco muestran la plata en Tareas');
+  } else { fallas++; console.log('  FALLA otras monedas en Tareas: ' + (otrasMonedas.match(/(?:Google Ads|Meta Ads|Cobrar)[^<]*/g) || []).join(' | ')); }
   corridos++;
   const muchas = cargarUI(Object.assign({}, conGrupos, { eventos: [], ediciones: [3, 5, 8, 20, 40].map((d, i) =>
     Object.assign({}, molde, { id: 'ed-' + i, subtitulo: 'Fecha' + d, edicion: 'Fecha' + d, titulo: 'Fecha' + d, inicio: enDias(d).toISOString(), fecha: enDias(d).toISOString(), vigente: true })) }));
@@ -722,9 +723,9 @@ console.log('\n--- Solapa Grupos (Eventos y empresas) ---');
   corridos++;
   const conGift = cargarUI(Object.assign({}, conGrupos, { giftCards: [{ nombre: 'Regalada Prueba', actividad: 'Tapeo', usada: false, pendiente: false }] }));
   if (conGift.vistaInicio().indexOf('Regalada Prueba') === -1 && conGift.vistaCupos().indexOf('Regalada Prueba') !== -1
-      && !/class="pend"/.test(uiC.vistaCupos())) {
-    console.log('  ok    las gift cards y los pendientes no se repiten: gift cards en Cupos, pendientes en Inicio');
-  } else { fallas++; console.log('  FALLA gift cards o pendientes en la solapa equivocada'); }
+      && !/class="pend"/.test(uiC.vistaCupos()) && !/class="pend"/.test(uiC.vistaInicio())) {
+    console.log('  ok    las gift cards no se repiten: están en Cupos y no en Inicio');
+  } else { fallas++; console.log('  FALLA gift cards en la solapa equivocada'); }
   corridos++;
   const tg = c.slice(pc('Grupo Medio') - 400, pc('Edicion Tarde'));
   // «en 10 días»: la fecha es de acá, no de Greenwich (que en Uruguay cae el día antes).
@@ -858,10 +859,10 @@ const fuente = fs.readFileSync(path.join(base, 'apps-script', 'Index.html'), 'ut
 });
 const cuantos = (fuente.match(/recibirEstado\(/g) || []).length;
 corridos++;
-// 4 lugares traen datos: entrar con el PIN, la apertura, Actualizar y Responder (que
-// devuelve el estado nuevo). Más la definición: 5.
-if (cuantos === 5) console.log('  ok    se usa en los 4 lugares que traen datos (más su definición)');
-else { fallas++; console.log('  FALLA recibirEstado aparece ' + cuantos + ' veces, esperaba 5'); }
+// 6 lugares traen datos: entrar con el PIN, la apertura, Actualizar, Responder (que
+// devuelve el estado nuevo), y tachar una tarea (Hecho y su Deshacer). Más la definición: 7.
+if (cuantos === 7) console.log('  ok    se usa en los 6 lugares que traen datos (más su definición)');
+else { fallas++; console.log('  FALLA recibirEstado aparece ' + cuantos + ' veces, esperaba 7'); }
 
 
 // El curso que ya empezó y se sigue pagando en cuotas: cerró la inscripción, así
@@ -911,7 +912,7 @@ else { fallas++; console.log('  FALLA recibirEstado aparece ' + cuantos + ' vece
 // Muchos recordatorios no pueden llenar la portada de tarjetas rojas: el 5/10
 // hubo 12 alertas altas y Leo dijo «quedó con muchísimas alertas la app».
 {
-  console.log('\n--- Muchos recordatorios: una sola tarjeta compacta ---');
+  console.log('\n--- Muchos recordatorios: la portada no se llena, van a Tareas ---');
   const { cargar } = require('./cargar.js');
   const G = cargar();
   const HREC = ['Qué','Para cuándo','Hora','Detalle','Estado','Quién lo cargó','Cargado el'];
@@ -931,20 +932,14 @@ else { fallas++; console.log('  FALLA recibirEstado aparece ' + cuantos + ' vece
   const c = ui.vistaInicio(), a = ui.vistaAlertas();
   const tarjetas = (h) => (h.match(/class="aviso /g) || []).length;
   [
-    ['la portada muestra los recordatorios en UNA tarjeta, no en 9', tarjetas(c) <= 2],
-    ['la portada muestra a lo sumo 4 renglones', (c.match(/class="pend-fila"/g) || []).length === 4],
-    ['los renglones son de una línea (se cortan con …)', /\.pend-t \{[^}]*text-overflow: ellipsis/.test(fuente)],
-    ['la portada dice cuántos más hay para hoy', /\+2 hoy/.test(c)],
-    ['lo sin fecha en la portada va solo como cantidad', !c.includes('Cosa de prueba número 7') && /4 sin fecha/.test(c)],
-    ['la portada no muestra el detalle de los recordatorios', !c.includes('Detalle largo de la cosa')],
-    ['la portada avisa cuántos hay para más adelante', /1 después/.test(c)],
-    ['la tarjeta cuenta todos los pendientes', /pend-n">11</.test(c)],
+    ['la portada ya no tiene la tarjeta «Pendientes»: los recordatorios no se listan en Hoy',
+      !/class="pend/.test(c) && !/>Pendientes</.test(c) && !c.includes('Cosa de prueba número') && !/tarjetaPendientes/.test(fuente)],
+    ['en su lugar, un renglón que cuenta las tareas y lleva a Tareas', /data-ir="tareas"><span>10 tareas pendientes<\/span>/.test(c)],
+    ['el renglón no muestra el detalle de los recordatorios', !c.includes('Detalle largo de la cosa')],
     ['en Alertas lo de HOY va antes que lo que no tiene fecha', a.indexOf('Cosa de prueba número 5') < a.indexOf('Cosa de prueba número 6') && (() => {
       const e2 = JSON.parse(JSON.stringify(est)); e2.alertas.reverse();
       const a2 = cargarUI(e2).vistaAlertas(); return a2.indexOf('número 1<') < a2.indexOf('número 9<'); })()],
-    ['la visita al estudio va primero', /pend-fila[\s\S]*?Visita Prueba viene a pagar<[\s\S]*Cosa de prueba número 1/.test(c)],
-    ['cada renglón de la portada dice cuándo', /pend-c">hoy</.test(c) && /pend-c">sin día</.test(c)],
-    ['dentro de "Hoy" no se repite "— HOY" en cada línea', !/número 1 — HOY/.test(c)],
+    ['la visita sigue en Alertas', /Visita Prueba viene al estudio a pagar/.test(a)],
     ['en Alertas los recordatorios también van agrupados', /grupo-recs">Hoy</.test(a) && /grupo-recs">Más adelante</.test(a)],
     ['en Alertas cada recordatorio y la visita tienen su detalle, plegado', (a.match(/<details class="rec/g) || []).length === 11 && a.includes('Detalle largo de la cosa 3')],
     ['en Alertas los recordatorios no son tarjetas grandes', tarjetas(a) <= 2]
@@ -982,7 +977,8 @@ else { fallas++; console.log('  FALLA recibirEstado aparece ' + cuantos + ' vece
     ['lo ya respondido se puede corregir', /data-responder="decidir si prueba puede ir">Cambiar la respuesta</.test(a)],
     ['la respuesta se muestra escapada, no como HTML', a.includes('&lt;b&gt;puede&lt;/b&gt;') && !a.includes('<b>puede</b>')],
     ['lo delegado no se muestra en ningún lado', !/Algo delegado/.test(a) && !/Algo delegado/.test(c) && !/Lo están haciendo las sesiones/.test(a)],
-    ['lo respondido no cuenta en Pendientes de la portada', /pend-n">1</.test(c) && !/pend-t">Decidir si Prueba/.test(c)],
+    ['lo respondido no cuenta en Tareas ni en el renglón de Hoy: lo hace Claude', /data-ir="tareas"><span>1 tarea pendiente<\/span>/.test(c) &&
+      !/Decidir si Prueba/.test(ui.vistaTareas()) && /Decidir otra cosa/.test(ui.vistaTareas())],
     ['la respuesta va por POST, no en la dirección', /method: 'POST'/.test(fuente) && !/accion=responder/.test(fuente)],
     ['si falla, lo escrito no se pierde', /Lo que escribiste sigue acá/.test(fuente)],
     ['al guardar, la pantalla va hasta la confirmación (lo respondido se muda de sección)', /querySelector\('\.resp-ok'\)[\s\S]{0,80}scrollIntoView/.test(fuente)]
@@ -1182,7 +1178,150 @@ console.log('\n--- Hoy: la agenda del día ---');
     !/<(img|script|svg|b>|i>|u>)/.test(agendaHostil) && /&lt;img src=x onerror=alert\(1\)&gt;Fulano Test/.test(agendaHostil), agendaHostil.slice(0, 400));
 
   chequear('la solapa se muestra como «Hoy» (por dentro sigue siendo inicio)',
-    /\['inicio', 'Hoy', 0\]/.test(fuente) && !/\['inicio', 'Inicio'/.test(fuente) && /var SOLAPA = 'inicio'/.test(fuente), '');
+    /\['inicio', 'Hoy', 0, false\]/.test(fuente) && !/\['inicio', 'Inicio'/.test(fuente) && /var SOLAPA = 'inicio'/.test(fuente), '');
+}
+
+// La pantalla Tareas (2/12): recordatorios de la planilla y To Do de Microsoft, cada
+// uno con su ✓. Las fechas son siempre relativas a hoy (con una fija, la prueba se
+// rompe sola mañana) y los nombres, inventados.
+console.log('\n--- Tareas: recordatorios de la planilla y To Do ---');
+{
+  const datos = JSON.parse(fs.readFileSync(path.join(base, 'local', 'fixture.json'), 'utf8'));
+  const Gt = require('./cargar.js').cargar();
+  const AHORA = new Date();
+  const hoy0 = new Date(AHORA.getFullYear(), AHORA.getMonth(), AHORA.getDate());
+  const diaMas = (n) => new Date(hoy0.getFullYear(), hoy0.getMonth(), hoy0.getDate() + n);
+  const dma = (d) => String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+  const base0 = JSON.parse(JSON.stringify(Gt.paraElTelefono(Gt.construirEstado(datos, AHORA))));
+  const conTareas = (recordatorios, todo) => {
+    const e = JSON.parse(JSON.stringify(base0));
+    delete e.recordatorios; delete e.todo;
+    if (recordatorios !== undefined) e.recordatorios = recordatorios;
+    if (todo !== undefined) e.todo = todo;
+    return e;
+  };
+  const rec = (fila, que, dia, hora) => ({ fila, que, dia: dia ? dma(dia) : '', hora: hora || '', clave: que.toLowerCase() });
+  const td = (id, titulo, vence, importance) => ({ id, titulo, vence: vence ? dma(vence) : '', importance: importance || 'normal' });
+  const chequear = (nombre, ok, detalle) => {
+    corridos++;
+    if (ok) console.log('  ok    ' + nombre);
+    else { fallas++; console.log('  FALLA ' + nombre + (detalle ? '\n        ' + String(detalle).slice(0, 400) : '')); }
+  };
+  const pos = (h, t) => h.indexOf(t);
+  const enOrden = (h, lista) => { const p = lista.map(t => pos(h, t)); return p.every(i => i !== -1) && p.every((x, i) => i === 0 || p[i - 1] < x); };
+
+  // --- el orden de los recordatorios ---
+  const recs = [
+    rec(9, 'Sin fecha uno de prueba', null), rec(8, 'Futuro lejano de prueba', diaMas(9), '10:00'),
+    rec(7, 'Atrasado reciente de prueba', diaMas(-1), '09:00'), rec(6, 'Hoy tarde de prueba', diaMas(0), '18:00'),
+    rec(5, 'Atrasado viejo de prueba', diaMas(-6), '08:00'), rec(4, 'Hoy sin hora de prueba', diaMas(0), ''),
+    rec(3, 'Mañana de prueba', diaMas(1), ''), rec(2, 'Hoy temprano de prueba', diaMas(0), '08:30'),
+    rec(10, 'Sin fecha dos de prueba', null)
+  ];
+  const ui = cargarUI(conTareas(recs, { tareas: [] }));
+  const v = ui.vistaTareas();
+  chequear('los recordatorios van: atrasados (el más viejo primero), después por fecha y hora, y sin fecha al final',
+    enOrden(v, ['Atrasado viejo de prueba', 'Atrasado reciente de prueba', 'Hoy temprano de prueba', 'Hoy tarde de prueba',
+                'Hoy sin hora de prueba', 'Mañana de prueba', 'Futuro lejano de prueba', 'Sin fecha uno de prueba', 'Sin fecha dos de prueba']),
+    ui.ordenarRecordatorios(recs).map(r => r.que).join(' | '));
+  chequear('cada renglón tiene un botón ✓ de 44 px o más, con su nombre para el lector de pantalla',
+    (v.match(/class="tilde"/g) || []).length === 9 && /\.tilde \{[^}]*width: 48px; height: 48px/.test(fuente) &&
+    /aria-label="Marcar como hecho: Mañana de prueba"/.test(v), '');
+  chequear('el atrasado dice «atrasado» con el día y los de hoy dicen «hoy» con su hora',
+    /class="tarea-d ya">atrasado \d+\/\d+ 08:00</.test(v) && /tarea-d">hoy 18:00</.test(v) && /tarea-d">mañana</.test(v), v.replace(/<[^>]+>/g, ' '));
+  chequear('el globo de la solapa Tareas cuenta lo que hay, y va en rojo si hay algo atrasado',
+    (() => { ui.pintarSolapas(); const h = ui.verEscrito('solapas'); return /Tareas<span class="globo">9<\/span>/.test(h); })(), ui.verEscrito('solapas'));
+  chequear('Tareas es la segunda solapa, después de Hoy',
+    (() => { const h = ui.verEscrito('solapas'); return enOrden(h, ['>Hoy<', 'data-solapa="tareas"', 'data-solapa="cupos"']) || /data-solapa="inicio"[^>]*>Hoy<\/button><button[^>]*data-solapa="tareas"/.test(h); })(), ui.verEscrito('solapas'));
+  const sinAtrasos = cargarUI(conTareas([rec(2, 'Mañana de prueba', diaMas(1))], { tareas: [] }));
+  sinAtrasos.pintarSolapas();
+  chequear('sin nada atrasado el globo va en dorado', /Tareas<span class="globo" style="background:var\(--dorado\)">1</.test(sinAtrasos.verEscrito('solapas')), sinAtrasos.verEscrito('solapas'));
+  const nadaPendiente = cargarUI(conTareas([], { tareas: [] }));
+  nadaPendiente.pintarSolapas();
+  chequear('sin tareas no hay globo', !/Tareas<span/.test(nadaPendiente.verEscrito('solapas')) && /No hay recordatorios pendientes/.test(nadaPendiente.vistaTareas()), '');
+
+  // --- el orden del To Do ---
+  const tareas = [
+    td('idnormal00001', 'Normal sin fecha de prueba', null), td('idfuturo00001', 'Futura de prueba', diaMas(5)),
+    td('idvencida0001', 'Vencida hace poco de prueba', diaMas(-1)), td('idimport00001', 'Importante sin fecha de prueba', null, 'high'),
+    td('idvencida0002', 'Vencida hace mucho de prueba', diaMas(-8)), td('idhoy00000001', 'Vence hoy de prueba', diaMas(0)),
+    td('idimport00002', 'Importante futura de prueba', diaMas(3), 'high')
+  ];
+  const uiT = cargarUI(conTareas([], { tareas }));
+  const vt = uiT.vistaTareas();
+  chequear('el To Do va: importantes y vencidas primero (por fecha), después por vencimiento, y sin fecha al final',
+    enOrden(vt, ['Vencida hace mucho de prueba', 'Vencida hace poco de prueba', 'Importante futura de prueba', 'Importante sin fecha de prueba',
+                 'Vence hoy de prueba', 'Futura de prueba', 'Normal sin fecha de prueba']),
+    uiT.ordenarToDo(tareas).map(t => t.titulo).join(' | '));
+  chequear('«Tu To Do» va arriba de «Recordatorios de la planilla»', pos(vt, 'Tu To Do') !== -1 && pos(vt, 'Tu To Do') < pos(vt, 'Recordatorios de la planilla'), '');
+  chequear('el To Do también tiene su ✓, y marca lo importante',
+    (vt.match(/class="tilde"/g) || []).length === 7 && /data-tipo="todo" data-id="idnormal00001"/.test(vt) && /class="imp">importante</.test(vt), '');
+  const juntas = cargarUI(conTareas(recs, { tareas }));
+  juntas.pintarSolapas();
+  chequear('el globo suma los dos grupos', /Tareas<span class="globo">16<\/span>/.test(juntas.verEscrito('solapas')), juntas.verEscrito('solapas'));
+
+  // --- sin montos, escapado, sin la clave en pantalla ---
+  const cuotas = cargarUI(conTareas([rec(2, 'Cobrar a Mengana Prueba la cuota ($4.800) y US$ 20', diaMas(0))],
+    { tareas: [td('idmonto000001', 'Pagar $U 10.000 a Fulano Test', diaMas(0))] })).vistaTareas();
+  chequear('los montos de los títulos no se ven en Tareas (ni en el botón ✓ ni en el lector de pantalla)',
+    !/\$|US\$|\$U|4\.800|10\.000/.test(cuotas) && /Cobrar a Mengana Prueba la cuota y un monto/.test(cuotas) && /Pagar un monto a Fulano Test/.test(cuotas), cuotas);
+  const hostil = cargarUI(conTareas([rec(2, '<img src=x onerror=alert(1)>Fulano Test', diaMas(0))],
+    { tareas: [td('idhostil00001', '<script>alert(2)</script>', diaMas(0))] })).vistaTareas();
+  chequear('los títulos con HTML se escapan', !/<(img|script)/.test(hostil) && /&lt;img src=x/.test(hostil) && /&lt;script&gt;/.test(hostil), hostil.slice(0, 300));
+
+  // --- To Do sin conectar, con error y datos viejos ---
+  const noConectado = cargarUI(conTareas(recs, { conectado: false })).vistaTareas();
+  chequear('con el To Do sin conectar dice «El To Do todavía no está conectado» y siguen los recordatorios',
+    /El To Do todavía no está conectado/.test(noConectado) && /Mañana de prueba/.test(noConectado), noConectado.slice(0, 200));
+  const conError = cargarUI(conTareas(recs, { tareas: [], error: 'No pude leer el To Do.' })).vistaTareas();
+  chequear('con error en el To Do lo dice y siguen los recordatorios',
+    /class="tarea-mal">No pude leer el To Do\.</.test(conError) && /Mañana de prueba/.test(conError) && !/todavía no está conectado/.test(conError), conError.slice(0, 200));
+  const sinTodo = cargarUI(conTareas(recs, undefined));
+  chequear('con datos viejos sin To Do dice «Tocá Actualizar» y no explota',
+    /Tocá Actualizar para ver tu To Do/.test(sinTodo.vistaTareas()) && /Mañana de prueba/.test(sinTodo.vistaTareas()), sinTodo.vistaTareas().slice(0, 200));
+  const sinNada = cargarUI(conTareas(undefined, undefined));
+  chequear('con datos viejos sin recordatorios ni To Do tampoco explota: pide Actualizar',
+    /Tocá Actualizar para ver los recordatorios/.test(sinNada.vistaTareas()) && !/undefined|NaN/.test(sinNada.vistaTareas()), sinNada.vistaTareas());
+  chequear('y con datos a medias (todo en null, tareas que no es lista) tampoco',
+    (() => { try { const a = cargarUI(conTareas(null, null)); const b = cargarUI(conTareas([], { tareas: 'x' })); return !/undefined|NaN/.test(a.vistaTareas() + b.vistaTareas()) && a.cantidadDeTareas() === 0; } catch (e) { return e.message; } })(), '');
+  correr('solapa Tareas con datos', () => ui.vistaTareas());
+  correr('solapa Tareas con datos viejos', () => sinNada.vistaTareas());
+  correr('solapa Tareas con el To Do sin conectar', () => cargarUI(conTareas(recs, { conectado: false })).vistaTareas());
+
+  // --- Hoy: ya no tiene Pendientes y sí el renglón con la cantidad ---
+  const hoyUi = cargarUI(conTareas(recs, { tareas }));
+  const hoyH = hoyUi.vistaInicio();
+  chequear('Hoy no trae la tarjeta «Pendientes» ni los títulos de las tareas',
+    !/class="pend/.test(hoyH) && !/>Pendientes</.test(hoyH) && !/Atrasado viejo de prueba/.test(hoyH) && !/Normal sin fecha de prueba/.test(hoyH), '');
+  chequear('Hoy trae «16 tareas pendientes ›» bajo la agenda, y lleva a Tareas',
+    /<button class="ir-tareas" type="button" data-ir="tareas"><span>16 tareas pendientes<\/span><span>›<\/span><\/button>/.test(hoyH) &&
+    pos(hoyH, 'class="agenda"') < pos(hoyH, 'ir-tareas') && pos(hoyH, 'ir-tareas') < pos(hoyH, 'Próximas fechas'), hoyH.slice(0, 300));
+  chequear('con una sola tarea dice «1 tarea pendiente» y sin tareas no hay renglón',
+    /1 tarea pendiente</.test(cargarUI(conTareas([rec(2, 'Una sola de prueba', diaMas(1))], { tareas: [] })).vistaInicio()) &&
+    !/ir-tareas/.test(cargarUI(conTareas([], { tareas: [] })).vistaInicio()) && !/ir-tareas/.test(cargarUI(conTareas(undefined, undefined)).vistaInicio()), '');
+
+  // --- Hoy: las del To Do que vencen hoy van en la agenda, sin hora, al final ---
+  const agenda = (todoLista) => {
+    const e = conTareas([], { tareas: todoLista });
+    e.agenda = { eventos: [{ titulo: 'Clase de prueba', todoElDia: false, hora: '19:00', horaFin: '21:00' }] };
+    e.hoyEnElEstudio = { visitas: [], recordatoriosHoy: [{ que: 'Recordatorio de hoy sin hora', hora: '' }] };
+    e.hoy = AHORA.toISOString();
+    return cargarUI(e).vistaInicio().split('class="ir-tareas"')[0];
+  };
+  const ag = agenda([td('idhoyuno00001', 'To Do de hoy de prueba', diaMas(0)), td('idmanana00001', 'To Do de mañana de prueba', diaMas(1)),
+                     td('idayer0000001', 'To Do de ayer de prueba', diaMas(-1)), td('idsinfecha001', 'To Do sin fecha de prueba', null)]);
+  chequear('en la agenda de Hoy entran las del To Do que vencen hoy, sin hora, al final',
+    enOrden(ag, ['Clase de prueba', 'Recordatorio de hoy sin hora', 'To Do de hoy de prueba']) &&
+    !/To Do de mañana|To Do de ayer|To Do sin fecha/.test(ag), ag.replace(/<[^>]+>/g, ' '));
+  chequear('y sin montos ni HTML',
+    !/\$/.test(agenda([td('idhoydos00001', 'Cobrar ($ 500) <b>hoy</b>', diaMas(0))])) &&
+    /Cobrar &lt;b&gt;hoy&lt;\/b&gt;/.test(agenda([td('idhoydos00001', 'Cobrar ($ 500) <b>hoy</b>', diaMas(0))])), '');
+
+  // --- el ✓ no manda nada hasta que pasan los 6 segundos ---
+  chequear('el servidor se avisa recién a los 6 segundos de tocar ✓, no al tocarlo',
+    /var ESPERA_DESHACER = 6000;/.test(fuente) && /setTimeout\(function \(\) \{ mandarTarea\(k\); \}, ESPERA_DESHACER\)/.test(fuente), '');
+  chequear('un ✓ de un recordatorio manda fila y clave; uno del To Do manda el id, y los dos van por POST',
+    /accion: accion, tipo: 'todo', id: d\.id/.test(fuente) && /accion: accion, tipo: 'recordatorio', fila: d\.fila, clave: d\.clave/.test(fuente) && /method: 'POST'/.test(fuente), '');
 }
 
 console.log('\n' + (corridos - fallas) + '/' + corridos + ' pasan');
