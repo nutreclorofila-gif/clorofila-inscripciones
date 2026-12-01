@@ -1159,6 +1159,16 @@ function leerAgendaHoy_(hoy) {
 }
 
 /**
+ * Para correr UNA vez desde el editor (Ejecutar → autorizarCalendario): hace
+ * que Google pida el permiso de leer el calendario. Las funciones que terminan
+ * en "_" no aparecen en el menú del editor, por eso va aparte. Solo lee el
+ * nombre del calendario; no cambia nada.
+ */
+function autorizarCalendario() {
+  Logger.log('Calendario autorizado: ' + CalendarApp.getDefaultCalendar().getName());
+}
+
+/**
  * Parte pura de la agenda (se prueba sin Google): recibe objetos simples
  * {titulo, todoElDia, hora, horaFin}, descarta los de título vacío, los ordena
  * (primero los de todo el día, después por hora) y tapa mails y números largos
