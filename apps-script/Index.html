@@ -1936,6 +1936,24 @@
     });
   });
 
+  /**
+   * Al volver a la app (estaba abierta de fondo en el celular) se actualiza sola
+   * si lo que muestra tiene más de 5 minutos. El 1/12 Leo seguía viendo cinco
+   * «sin pago cargado» que Inscripciones ya había cargado: la app había quedado
+   * abierta desde temprano y solo leía de nuevo al tocar Actualizar. No se
+   * dispara mientras está escribiendo una respuesta ni si ya hay un pedido en camino.
+   */
+  var VIEJO_AL_VOLVER_MS = 5 * 60 * 1000;
+  function actualizarAlVolver() {
+    if (document.visibilityState !== 'visible' || !DATOS || CARGANDO || RESPONDIENDO) return;
+    var leido = Date.parse(DATOS.generadoEn || '') || 0;
+    if (Date.now() - leido < VIEJO_AL_VOLVER_MS) return;
+    var btn = document.getElementById('btnRefrescar');
+    if (btn && !btn.classList.contains('oculto') && !btn.disabled) btn.click();
+  }
+  document.addEventListener('visibilitychange', actualizarAlVolver);
+  window.addEventListener('pageshow', function (e) { if (e.persisted) actualizarAlVolver(); });
+
   arrancar();
 </script>
 
