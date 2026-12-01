@@ -940,6 +940,7 @@ else { fallas++; console.log('  FALLA recibirEstado aparece ' + cuantos + ' vece
       const e2 = JSON.parse(JSON.stringify(est)); e2.alertas.reverse();
       const a2 = cargarUI(e2).vistaAlertas(); return a2.indexOf('número 1<') < a2.indexOf('número 9<'); })()],
     ['la visita sigue en Alertas', /Visita Prueba viene al estudio a pagar/.test(a)],
+    ['dentro de cada grupo de Alertas no se repite «— HOY» en cada título (ya lo dice el subtítulo del grupo)', !/<summary>[^<]*— HOY/.test(a) && /<summary>Cosa de prueba número 1</.test(a)],
     ['en Alertas los recordatorios también van agrupados', /grupo-recs">Hoy</.test(a) && /grupo-recs">Más adelante</.test(a)],
     ['en Alertas cada recordatorio y la visita tienen su detalle, plegado', (a.match(/<details class="rec/g) || []).length === 11 && a.includes('Detalle largo de la cosa 3')],
     ['en Alertas los recordatorios no son tarjetas grandes', tarjetas(a) <= 2]
