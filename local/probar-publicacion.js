@@ -92,6 +92,44 @@ console.log('\n--- desplegar.sh publica la página, después del servidor ---');
     version !== -1 && version < publica && /FORMA_ESPERADA/.test(desplegar), 'control de versión en ' + version);
 }
 
+console.log('\n--- La app se puede instalar en el celular como «Clorofila Hoy» ---');
+{
+  const cabeza = index.split('</head>')[0];
+  const tiene = (re) => re.test(cabeza);
+  caso('el título de la pestaña es «Clorofila Hoy»', /<title>Clorofila Hoy<\/title>/.test(cabeza), (cabeza.match(/<title>.*<\/title>/) || [''])[0]);
+  caso('el encabezado visible dice «Clorofila Hoy»', /<h1>Clorofila Hoy<\/h1>/.test(index));
+  caso('enlaza el manifest', tiene(/<link rel="manifest" href="manifest\.webmanifest">/));
+  caso('trae el ícono de iPhone', tiene(/<link rel="apple-touch-icon" href="icono-180\.png">/));
+  caso('se abre como app en iPhone y en Android',
+    tiene(/<meta name="apple-mobile-web-app-capable" content="yes">/) && tiene(/<meta name="mobile-web-app-capable" content="yes">/));
+  caso('el nombre bajo el ícono de iPhone es «Clorofila Hoy»', tiene(/<meta name="apple-mobile-web-app-title" content="Clorofila Hoy">/));
+  caso('la barra de estado de iPhone es la común', tiene(/<meta name="apple-mobile-web-app-status-bar-style" content="default">/));
+  caso('el color del tema es el verde de Clorofila', tiene(/<meta name="theme-color" content="#2D4A3E">/));
+  let m = {};
+  try { m = JSON.parse(leer('web/manifest.webmanifest')); } catch (e) { caso('web/manifest.webmanifest es un JSON válido', false, e.message); }
+  caso('el manifest se llama «Clorofila Hoy», en español',
+    m.name === 'Clorofila Hoy' && m.short_name === 'Clorofila Hoy' && m.lang === 'es', JSON.stringify([m.name, m.short_name, m.lang]));
+  caso('el manifest arranca en "./" dentro de su carpeta, a pantalla completa',
+    m.start_url === './' && m.scope === './' && m.display === 'standalone', JSON.stringify([m.start_url, m.scope, m.display]));
+  caso('los colores del manifest son los de la app', m.background_color === '#FAFAF7' && m.theme_color === '#2D4A3E');
+  const iconos = m.icons || [];
+  const de = (px, proposito) => iconos.filter(i => i.sizes === px + 'x' + px && i.type === 'image/png' &&
+    (proposito ? i.purpose === proposito : !i.purpose || i.purpose === 'any'));
+  caso('el manifest declara íconos de 192 y 512, y el de 512 también «maskable»',
+    de(192).length === 1 && de(512).length === 1 && de(512, 'maskable').length === 1, JSON.stringify(iconos));
+  const png = (nombre) => fs.readFileSync(path.join(base, 'web', nombre));
+  [180, 192, 512].forEach(px => {
+    let b = null;
+    try { b = png('icono-' + px + '.png'); } catch (e) { /* lo dice el caso */ }
+    caso('web/icono-' + px + '.png es un PNG de ' + px + 'x' + px,
+      !!b && b.slice(1, 4).toString() === 'PNG' && b.readUInt32BE(16) === px && b.readUInt32BE(20) === px);
+  });
+  caso('cada ícono que nombra el manifest existe', iconos.every(i => fs.existsSync(path.join(base, 'web', i.src))));
+  // Un service worker puede dejar páginas viejas guardadas en el teléfono: la
+  // app ya guarda sus datos para abrir sin señal, y la página se actualiza al abrirla.
+  caso('no registra ningún service worker', !/serviceWorker/.test(index) && !fs.existsSync(path.join(base, 'web', 'sw.js')));
+}
+
 console.log('\n--- Servidor y página hablan la misma versión ---');
 {
   const enCodigo = (leer('apps-script/Codigo.gs').match(/var FORMA_ESTADO = (\d+);/) || [])[1];
@@ -131,7 +169,8 @@ if (!fs.existsSync(script)) {
     // El proyecto: solo lo que el script necesita, commiteado en main.
     const obra = path.join(tmp, 'obra');
     ['local', 'apps-script', 'web'].forEach(d => fs.mkdirSync(path.join(obra, d), { recursive: true }));
-    for (const f of ['local/generar-web.js', 'local/publicar-pagina.sh', 'apps-script/Index.html', 'web/index.html']) {
+    const paraInstalar = ['web/manifest.webmanifest', 'web/icono-180.png', 'web/icono-192.png', 'web/icono-512.png'];
+    for (const f of ['local/generar-web.js', 'local/publicar-pagina.sh', 'apps-script/Index.html', 'web/index.html', ...paraInstalar]) {
       fs.copyFileSync(path.join(base, f), path.join(obra, f));
     }
     // Un verificar.sh de mentira: el de verdad correría esta misma suite
@@ -162,6 +201,12 @@ if (!fs.existsSync(script)) {
 
     const r1 = correr(obra);
     caso('publica web/index.html en gh-pages', r1.status === 0 && enGhPages() === paginaObra(), r1.stdout + r1.stderr);
+    // Para instalarla en el celular hacen falta el manifest y los íconos al lado
+    // de la página: sin ellos «Agregar a inicio» deja un atajo común, sin nombre ni ícono.
+    const archivoEnGhPages = (f) => execFileSync('git', ['show', 'gh-pages:' + f], { cwd: remoto, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    caso('publica también el manifest y los tres íconos, byte por byte',
+      ['manifest.webmanifest', 'icono-180.png', 'icono-192.png', 'icono-512.png'].every(
+        f => archivoEnGhPages(f).equals(fs.readFileSync(path.join(obra, 'web', f)))), r1.stdout + r1.stderr);
     caso('antes de publicar corre ./verificar.sh', verificaciones() === 2, 'veces: ' + verificaciones());
     caso('suma un commit a la historia de gh-pages, no la pisa', commitsGhPages() === 2, 'commits: ' + commitsGhPages());
     const mensaje = git(remoto, 'log', '-1', '--format=%B', 'gh-pages');
@@ -207,6 +252,35 @@ if (!fs.existsSync(script)) {
     const r3 = correr(obra);
     caso('con cambios sin commitear no publica', r3.status !== 0 && commitsGhPages() === 3, r3.stdout + r3.stderr);
     caso('y dice qué hacer, en castellano', /commit/i.test(r3.stdout + r3.stderr) && !/fatal:/.test(r3.stdout), r3.stdout + r3.stderr);
+    git(obra, 'checkout', '-q', '--', 'apps-script/Index.html');
+
+    // El manifest y los íconos cuentan igual que la página.
+    // «Ya tiene esta página» no alcanza si solo cambió un ícono.
+    const icono = path.join(obra, 'web', 'icono-192.png');
+    fs.appendFileSync(icono, Buffer.from([0, 1, 2, 3]));
+    const r7 = correr(obra);
+    caso('un ícono modificado sin commitear frena la publicación', r7.status !== 0 && commitsGhPages() === 3, r7.stdout + r7.stderr);
+    git(obra, 'commit', '-q', '-am', 'Un ícono nuevo');
+    const r8 = correr(obra);
+    caso('si solo cambió un ícono, publica igual (no dice que ya está todo)',
+      r8.status === 0 && commitsGhPages() === 4 && archivoEnGhPages('icono-192.png').equals(fs.readFileSync(icono)), r8.stdout + r8.stderr);
+    const r9 = correr(obra);
+    caso('y con todo igual otra vez, no hace otro commit', r9.status === 0 && commitsGhPages() === 4, r9.stdout + r9.stderr);
+    const manifest = path.join(obra, 'web', 'manifest.webmanifest');
+    const textoManifest = fs.readFileSync(manifest, 'utf8');
+    fs.writeFileSync(manifest, textoManifest.replace('Clorofila Hoy', 'Otro nombre'));
+    git(obra, 'commit', '-q', '-am', 'Otro nombre');
+    const r10 = correr(obra);
+    caso('si solo cambió el manifest, publica igual',
+      r10.status === 0 && commitsGhPages() === 5 && /Otro nombre/.test(archivoEnGhPages('manifest.webmanifest').toString()), r10.stdout + r10.stderr);
+    fs.unlinkSync(manifest);
+    const r11 = correr(obra);
+    caso('si falta el manifest, no publica y lo dice', r11.status !== 0 && /manifest/.test(r11.stdout) && commitsGhPages() === 5, r11.stdout + r11.stderr);
+    git(obra, 'checkout', '-q', '--', 'web/manifest.webmanifest');
+    fs.copyFileSync(icono, path.join(obra, 'web', 'icono-96.png'));
+    const r12 = correr(obra);
+    caso('un ícono nuevo sin commitear (archivo suelto) no se publica',
+      r12.status !== 0 && /commite/.test(r12.stdout) && commitsGhPages() === 5, r12.stdout + r12.stderr);
   } catch (e) {
     caso('el repositorio de mentira se pudo armar', false, (e.stderr || '') + e.message);
   } finally {

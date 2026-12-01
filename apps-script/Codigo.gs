@@ -34,7 +34,7 @@ var ID_PLANILLA = '1C3UfC__jr3F0x_XWp5lRvL47MLjQqOwTa9wURKuXZBQ';
  * gana, pierde o cambia un campo que la página lee. verificar.sh controla que
  * los dos números sean iguales.
  */
-var FORMA_ESTADO = 4;
+var FORMA_ESTADO = 5;
 
 /**
  * Precios de referencia. Solo se usan para calcular SALDO del curso de cocina,
@@ -187,7 +187,11 @@ function doGet(e) {
       // había ninguno guardado: justo al cambiarlo (borrar el viejo, poner el
       // nuevo) quedaba una ventana en la que cualquiera con la URL ponía el suyo.
       verificarPin(p.pin);
-      salida = { ok: true, estado: paraElTelefono(construirEstado(leerPlanilla())) };
+      var estado = paraElTelefono(construirEstado(leerPlanilla()));
+      // La agenda va afuera de construirEstado, que es puro y se prueba con datos
+      // falsos: leer el calendario necesita Google y su propio permiso.
+      estado.agenda = leerAgendaHoy_(new Date());
+      salida = { ok: true, estado: estado };
     } catch (err) {
       salida = { ok: false, error: explicarError(err) };
     }
@@ -228,7 +232,11 @@ function doPost(e) {
     cambio.borrar.forEach(function (k) { props.deleteProperty(PROP_RESPUESTA + k); });
     if (cambio.guardar) props.setProperty(PROP_RESPUESTA + cambio.clave, JSON.stringify(cambio.guardar));
     crudo.respuestas = leerRespuestas();
-    salida = { ok: true, estado: paraElTelefono(construirEstado(crudo)) };
+    var estadoNuevo = paraElTelefono(construirEstado(crudo));
+    // Igual que en doGet: la respuesta trae el estado completo y la página lo
+    // reemplaza entero, así que sin la agenda desaparecería al responder.
+    estadoNuevo.agenda = leerAgendaHoy_(new Date());
+    salida = { ok: true, estado: estadoNuevo };
   } catch (err) {
     salida = { ok: false, error: explicarError(err) };
   }
@@ -966,6 +974,7 @@ function construirEstado(crudo, ahora) {
   var recordatorios = leerRecordatorios((crudo.extras || {})[HOJA_RECORDATORIOS], crudo.respuestas);
   var eventos = leerEventos((crudo.extras || {})[HOJA_EVENTOS], hoy);
   var alertas = detectarAlertas(ediciones, filas, usadas, hoy, duplicadas, espera, gift, cuotas, sinMes, visitas, recordatorios, eventos);
+  var hoyEnElEstudio = armarHoyEnElEstudio(visitas, recordatorios, filas, hoy);
 
   return {
     forma: FORMA_ESTADO,
@@ -976,6 +985,7 @@ function construirEstado(crudo, ahora) {
     espera: espera,
     giftCards: gift,
     eventos: eventos,
+    hoyEnElEstudio: hoyEnElEstudio,
     fueraDeCupo: listarFueraDeCupo(filas, usadas, hoy),
     tikzet: resumirTikzet(ediciones),
     resumen: {
@@ -1055,6 +1065,17 @@ function paraElTelefono(estado) {
       if (e[k]) e[k] = taparMails(taparNumeros(e[k]));
     });
   });
+  // «Hoy en el estudio» sale de textos escritos a mano (nombre, edición, el Qué
+  // del recordatorio): se tapan mails y números largos, igual que en Eventos.
+  var tapar = function (t) { return taparMails(taparNumeros(t)); };
+  var hoyEstudio = copia.hoyEnElEstudio || { visitas: [], recordatoriosHoy: [] };
+  hoyEstudio.visitas = (hoyEstudio.visitas || []).map(function (v) {
+    return { nombre: tapar(v.nombre), hora: tapar(v.hora), edicion: tapar(v.edicion) };
+  });
+  hoyEstudio.recordatoriosHoy = (hoyEstudio.recordatoriosHoy || []).map(function (r) {
+    return { que: tapar(r.que), hora: tapar(r.hora) };
+  });
+  copia.hoyEnElEstudio = hoyEstudio;
   return copia;
 }
 
@@ -1066,6 +1087,97 @@ function taparMails(texto) {
 /** Tapa los números largos (6 cifras o más, con puntos o guiones): celulares, cédulas, comprobantes. */
 function taparNumeros(texto) {
   return String(texto == null ? '' : texto).replace(/\d(?:[\d.\- ]*\d){5,}/g, '…');
+}
+
+/**
+ * Lo que pasa HOY en el estudio, para la agenda de la pantalla «Hoy»: las
+ * visitas que vienen a pagar y los recordatorios con fecha de hoy, los dos
+ * todavía pendientes, ordenados por hora. Sale de las mismas pestañas que ya
+ * leen las alertas, pero con el día exacto: las alertas mezclan hoy, mañana y
+ * lo atrasado, y la agenda solo quiere hoy.
+ *
+ * Un recordatorio de «aprobar en Tikzet» ya aprobado no se lista, igual que en
+ * las alertas: aparecería hoy en la agenda un pendiente que ya está resuelto.
+ */
+function armarHoyEnElEstudio(visitas, recordatorios, filas, hoy) {
+  var esHoy = function (f) {
+    return !!f && f.getFullYear() === hoy.getFullYear() && f.getMonth() === hoy.getMonth() &&
+           f.getDate() === hoy.getDate();
+  };
+  var porHora = function (a, b) {
+    var x = minutosDeHora(a.hora), y = minutosDeHora(b.hora);
+    if (x === null && y === null) return a.orden - b.orden;
+    if (x === null) return 1;
+    if (y === null) return -1;
+    return x === y ? a.orden - b.orden : x - y;
+  };
+  var vs = (visitas || []).filter(function (v) { return v.estado === 'pendiente' && esHoy(v.fecha); })
+    .map(function (v, i) { return { nombre: v.nombre, hora: v.hora, edicion: v.edicion, orden: i }; })
+    .sort(porHora)
+    .map(function (v) { return { nombre: v.nombre, hora: v.hora, edicion: v.edicion }; });
+  var rs = (recordatorios || []).filter(function (r) {
+    return r.estado === 'pendiente' && esHoy(r.fecha) && !tikzetYaAprobado(r, filas);
+  }).map(function (r, i) { return { que: r.que, hora: r.hora, orden: i }; })
+    .sort(porHora)
+    .map(function (r) { return { que: r.que, hora: r.hora }; });
+  return { visitas: vs, recordatoriosHoy: rs };
+}
+
+/**
+ * Minutos desde la medianoche de una hora escrita a mano («19:00», «9.30 h»,
+ * «19h»), o null si no es una hora (una franja como «después de las 9»), para
+ * ordenar: lo que no se puede ordenar va al final, no se pierde.
+ */
+function minutosDeHora(texto) {
+  var m = String(texto || '').trim().match(/^(\d{1,2})(?:[:.h](\d{2}))?\s*(?:h|hs)?$/i);
+  if (!m || Number(m[1]) > 23 || (m[2] && Number(m[2]) > 59)) return null;
+  return Number(m[1]) * 60 + Number(m[2] || 0);
+}
+
+/**
+ * Los eventos de hoy del calendario de Leo, listos para el teléfono. Si el
+ * calendario no se puede leer (falta el permiso, que se pide una sola vez al
+ * volver a desplegar), devuelve la lista vacía y el aviso: la app sigue
+ * funcionando con todo lo demás en vez de caerse por esto.
+ */
+function leerAgendaHoy_(hoy) {
+  try {
+    var zona = Session.getScriptTimeZone();
+    var cruda = CalendarApp.getDefaultCalendar().getEventsForDay(hoy).map(function (ev) {
+      var todoElDia = ev.isAllDayEvent();
+      return {
+        titulo: ev.getTitle(),
+        todoElDia: todoElDia,
+        hora: todoElDia ? '' : Utilities.formatDate(ev.getStartTime(), zona, 'HH:mm'),
+        horaFin: todoElDia ? '' : Utilities.formatDate(ev.getEndTime(), zona, 'HH:mm')
+      };
+    });
+    return { eventos: armarAgenda(cruda) };
+  } catch (err) {
+    return { eventos: [], error: 'No pude leer el calendario.' };
+  }
+}
+
+/**
+ * Parte pura de la agenda (se prueba sin Google): recibe objetos simples
+ * {titulo, todoElDia, hora, horaFin}, descarta los de título vacío, los ordena
+ * (primero los de todo el día, después por hora) y tapa mails y números largos
+ * de los títulos, porque lo que sale de acá queda guardado en el teléfono.
+ */
+function armarAgenda(lista) {
+  return (lista || []).map(function (e, i) {
+    return { titulo: String(e && e.titulo != null ? e.titulo : '').trim(), todoElDia: !!(e && e.todoElDia),
+             hora: String((e && e.hora) || ''), horaFin: String((e && e.horaFin) || ''), orden: i };
+  }).filter(function (e) {
+    return e.titulo !== '';
+  }).sort(function (a, b) {
+    if (a.todoElDia !== b.todoElDia) return a.todoElDia ? -1 : 1;
+    if (a.hora !== b.hora) return a.hora === '' ? 1 : b.hora === '' ? -1 : (a.hora < b.hora ? -1 : 1);
+    return a.orden - b.orden;
+  }).map(function (e) {
+    return { titulo: taparMails(taparNumeros(e.titulo)), todoElDia: e.todoElDia,
+             hora: e.todoElDia ? '' : e.hora, horaFin: e.todoElDia ? '' : e.horaFin };
+  });
 }
 
 /**

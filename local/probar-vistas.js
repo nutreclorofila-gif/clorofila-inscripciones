@@ -1084,5 +1084,95 @@ else { fallas++; console.log('  FALLA recibirEstado aparece ' + cuantos + ' vece
   });
 }
 
+// La agenda de «Hoy» (1/12): lo primero que ve Leo al abrir la app. Calendario,
+// visitas que vienen a pagar y recordatorios de hoy en una lista corta, con el
+// día en español. Es la portada: nada de plata, y todo lo que viene de afuera
+// (títulos de Google Calendar, texto de la planilla) escapado.
+console.log('\n--- Hoy: la agenda del día ---');
+{
+  const datos = JSON.parse(fs.readFileSync(path.join(base, 'local', 'fixture.json'), 'utf8'));
+  const Gh = require('./cargar.js').cargar();
+  const AHORA = new Date();
+  const est = JSON.parse(JSON.stringify(Gh.paraElTelefono(Gh.construirEstado(datos, AHORA))));
+  const conAgenda = (agenda, hoyEstudio) => {
+    const e = JSON.parse(JSON.stringify(est));
+    delete e.agenda; delete e.hoyEnElEstudio;
+    if (agenda !== undefined) e.agenda = agenda;
+    if (hoyEstudio !== undefined) e.hoyEnElEstudio = hoyEstudio;
+    return e;
+  };
+  const inicio = (agenda, hoyEstudio) => cargarUI(conAgenda(agenda, hoyEstudio)).vistaInicio();
+  const ev = (titulo, todoElDia, hora, horaFin) => ({ titulo, todoElDia, hora: hora || '', horaFin: horaFin || '' });
+  const filas = (h) => (h.match(/class="ag-fila"/g) || []).length;
+  const pos = (h, t) => h.indexOf(t);
+  const chequear = (nombre, ok, detalle) => {
+    corridos++;
+    if (ok) console.log('  ok    ' + nombre);
+    else { fallas++; console.log('  FALLA ' + nombre + (detalle ? '\n        ' + String(detalle).slice(0, 300) : '')); }
+  };
+
+  const dias = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const titulo = 'Hoy, ' + dias[AHORA.getDay()] + ' ' + AHORA.getDate() + ' de ' + meses[AHORA.getMonth()];
+  const lleno = inicio(
+    { eventos: [ev('Clase de prueba', false, '19:00', '21:30'), ev('Feriado de prueba', true), ev('Compras de prueba', false, '09:00', '09:45'),
+                ev('   ', false, '08:00', '08:30'), ev('', true), ev('Cumpleaños de Fulano Test', true)] },
+    { visitas: [{ nombre: 'Mengana Prueba', hora: '10:30', edicion: 'Taller de prueba' }, { nombre: 'Zutana Test', hora: '', edicion: '' }],
+      recordatoriosHoy: [{ que: 'Llamar a Fulano Test', hora: '12:00' }, { que: 'Cosa sin hora de prueba', hora: '' }] });
+
+  chequear('la agenda dice «Hoy,» y el día de hoy en español, con la fecha', lleno.indexOf('>' + titulo + '<') !== -1, titulo);
+  chequear('la agenda es lo primero de la pantalla, arriba de los pendientes y de las próximas fechas',
+    lleno.indexOf('<div class="agenda">') === 0 && pos(lleno, 'class="agenda"') < pos(lleno, 'Próximas fechas'), lleno.slice(0, 80));
+  chequear('sigue todo lo que ya tenía Inicio: próximas fechas y el botón a Cupos',
+    /Próximas fechas/.test(lleno) && /data-ir="cupos"/.test(lleno), '');
+  const orden = ['Feriado de prueba', 'Cumpleaños de Fulano Test', 'Compras de prueba', 'Viene Mengana Prueba · Taller de prueba',
+                 'Llamar a Fulano Test', 'Clase de prueba', 'Viene Zutana Test', 'Cosa sin hora de prueba'].map(t => pos(lleno, t));
+  chequear('el orden: todo el día primero, después por hora mezclando calendario, visitas y recordatorios, y lo sin hora al final',
+    orden.every(i => i !== -1) && orden.every((x, i) => i === 0 || orden[i - 1] < x), JSON.stringify(orden));
+  chequear('los eventos de todo el día dicen «Todo el día» y los otros su hora de inicio y de fin',
+    (lleno.match(/Todo el día/g) || []).length === 2 && /19:00<small>21:30<\/small>/.test(lleno), '');
+  chequear('un evento sin título (vacío o solo espacios) no aparece, aunque el servidor lo mande',
+    filas(lleno) === 8 && !/08:00/.test(lleno), 'filas: ' + filas(lleno));
+
+  const conError = inicio({ eventos: [], error: 'No pude leer el calendario.' }, { visitas: [], recordatoriosHoy: [] });
+  chequear('si el calendario no se pudo leer, lo dice en una línea chica',
+    /class="ag-error">No pude leer el calendario</.test(conError) && /\.ag-error \{[^}]*font-size: 12px/.test(fuente), '');
+  chequear('y con el calendario sin leer no dice «Nada agendado» (no se sabe)', !/Nada agendado para hoy/.test(conError), '');
+  const conErrorYVisita = inicio({ eventos: [], error: 'x' }, { visitas: [{ nombre: 'Mengana Prueba', hora: '10:30', edicion: '' }], recordatoriosHoy: [] });
+  chequear('con el calendario sin leer, las visitas de hoy se ven igual',
+    /Viene Mengana Prueba/.test(conErrorYVisita) && /No pude leer el calendario/.test(conErrorYVisita), '');
+
+  const vacia = inicio({ eventos: [] }, { visitas: [], recordatoriosHoy: [] });
+  chequear('sin nada para hoy dice «Nada agendado para hoy»', /Nada agendado para hoy/.test(vacia) && filas(vacia) === 0 && !/No pude leer/.test(vacia), '');
+
+  // Los datos que el teléfono tenía guardados de antes no traen agenda ni hoyEnElEstudio.
+  let sinAgenda = '', fallo = '';
+  try { sinAgenda = inicio(undefined, undefined); } catch (e) { fallo = e.message; }
+  chequear('un estado sin agenda ni hoyEnElEstudio (datos viejos del teléfono) no rompe y muestra el día',
+    !fallo && sinAgenda.indexOf('>' + titulo + '<') !== -1 && /Nada agendado para hoy/.test(sinAgenda) && /Próximas fechas/.test(sinAgenda), fallo);
+  correr('solapa Hoy sin agenda', () => inicio(undefined, undefined));
+  correr('solapa Hoy con agenda', () => lleno);
+  correr('solapa Hoy con la agenda a medias (sin listas)', () => inicio({}, {}));
+  correr('solapa Hoy con agenda en null', () => inicio(null, null));
+
+  // Es la portada: sin montos. Los títulos del calendario y las notas de la planilla
+  // los escribe Leo a mano y a veces llevan un precio.
+  const conMonto = inicio({ eventos: [ev('Cobrar $4.800 a Fulano Test', false, '10:00'), ev('Seña de U$S 20 del grupo', true)] },
+    { visitas: [{ nombre: 'Mengana Prueba', hora: '11:00', edicion: 'Brunch ($ 1.500)' }], recordatoriosHoy: [{ que: 'Pasar US$ 5,44 al banco', hora: '12:00' }] });
+  chequear('un monto en un título sale como «un monto», en eventos, visitas y recordatorios',
+    /Cobrar un monto a Fulano Test/.test(conMonto) && /Seña de un monto del grupo/.test(conMonto) &&
+    /Pasar un monto al banco/.test(conMonto) && /Viene Mengana Prueba · Brunch</.test(conMonto), conMonto.slice(0, 600));
+  chequear('y no queda ningún $ en la agenda', !/\$/.test(conMonto.split('Próximas fechas')[0]), '');
+
+  const hostil = inicio({ eventos: [ev('<img src=x onerror=alert(1)>Fulano Test', false, '10:00'), ev('"><script>alert(2)</script>', true)] },
+    { visitas: [{ nombre: '<b>Mengana Prueba</b>', hora: '<i>9</i>', edicion: '<u>x</u>' }], recordatoriosHoy: [{ que: '<svg onload=alert(3)>', hora: '' }] });
+  const agendaHostil = hostil.split('Próximas fechas')[0];
+  chequear('los títulos y nombres con HTML se escapan: no queda ninguna etiqueta de afuera',
+    !/<(img|script|svg|b>|i>|u>)/.test(agendaHostil) && /&lt;img src=x onerror=alert\(1\)&gt;Fulano Test/.test(agendaHostil), agendaHostil.slice(0, 400));
+
+  chequear('la solapa se muestra como «Hoy» (por dentro sigue siendo inicio)',
+    /\['inicio', 'Hoy', 0\]/.test(fuente) && !/\['inicio', 'Inicio'/.test(fuente) && /var SOLAPA = 'inicio'/.test(fuente), '');
+}
+
 console.log('\n' + (corridos - fallas) + '/' + corridos + ' pasan');
 if (fallas) process.exit(1);

@@ -36,6 +36,7 @@ const GENERAR_WEB = path.join(base, 'local', 'generar-web.js');
 const PUBLICAR = path.join(base, 'local', 'publicar-pagina.sh');
 const DESPLEGAR = path.join(base, 'desplegar.sh');
 const REVISOR = path.join(base, 'local', 'revisar-app.js');
+const MANIFEST = path.join(base, 'web', 'manifest.webmanifest');
 
 // La base tiene que estar en verde. Si verificar.sh ya falla sin tocar nada,
 // cada mutación "se detecta" por la falla que ya estaba y el resultado da un
@@ -367,7 +368,7 @@ const MUTACIONES = [
   ['las próximas fechas vuelven a traer todo, no solo dos semanas', INDEX,
    "return x.t <= tope || i < MINIMO_PROXIMAS;", "return true;"],
   ['las gift cards vuelven a Inicio', INDEX,
-   "var html = tarjetaPendientes() + urgentes.map(avisoSinPlata).join('');", "var html = tarjetaPendientes() + urgentes.map(avisoSinPlata).join('') + vistaCupos();"],
+   "var html = tarjetaAgenda() + tarjetaPendientes() + urgentes.map(avisoSinPlata).join('');", "var html = tarjetaAgenda() + tarjetaPendientes() + urgentes.map(avisoSinPlata).join('') + vistaCupos();"],
   ['el formato largo del grupo vuelve a ir entero', INDEX,
    "(e.formato.length <= PASO_CORTO ? '<div class=\"dato\">'", "(true ? '<div class=\"dato\">'"],
   ['el formato largo cerrado ya no se corta en dos renglones', INDEX,
@@ -423,8 +424,8 @@ const MUTACIONES = [
   ['la caché del teléfono no vence nunca', INDEX,
    'if (!c.cuando || (Date.now() - c.cuando) > VIDA_CACHE) { borrarCache(); return null; }', ''],
   ['vuelve la plata a la portada', INDEX,
-   "var html = tarjetaPendientes() + urgentes.map(avisoSinPlata).join('');",
-   "var html = tarjetaPendientes() + urgentes.map(aviso).join('');"],
+   "var html = tarjetaAgenda() + tarjetaPendientes() + urgentes.map(avisoSinPlata).join('');",
+   "var html = tarjetaAgenda() + tarjetaPendientes() + urgentes.map(aviso).join('');"],
   ['el nombre de pestaña vuelve a distinguir mayúsculas', CODIGO,
    "if (normalizarNombre(f.hoja) !== normalizarNombre(ed.regla.hoja)) return false;",
    'if (f.hoja !== ed.regla.hoja) return false;'],
@@ -500,7 +501,7 @@ const MUTACIONES = [
    "? '<span class=\"de\">anotados</span><span class=\"quedan\"><b>Cupo sin cargar</b></span>'",
    "? '<span class=\"de\">de ' + e.cupo + '</span>'"],
   ['doGet vuelve a mandar el comprobante al teléfono', CODIGO,
-   'estado: paraElTelefono(construirEstado(leerPlanilla()))', 'estado: construirEstado(leerPlanilla())'],
+   'var estado = paraElTelefono(construirEstado(leerPlanilla()));', 'var estado = construirEstado(leerPlanilla());'],
   ['el recorte saca algo que la pantalla sí muestra', CODIGO,
    "persona:     ['comprobante', 'idPago',", "persona:     ['celular', 'comprobante', 'idPago',"],
   ['el recorte borra del estado del servidor', CODIGO,
@@ -649,7 +650,7 @@ const MUTACIONES = [
   ['publicar-pagina.sh no sube nada a gh-pages', PUBLICAR,
    'git -C "$TMP/gh-pages" push -q "$REMOTO" HEAD:gh-pages', 'true'],
   ['publicar-pagina.sh publica cambios sin commitear', PUBLICAR,
-   'if ! git diff --quiet HEAD -- apps-script/Index.html web/index.html; then', 'if false; then'],
+   'if ! git diff --quiet HEAD -- apps-script/Index.html web/; then', 'if false; then'],
   ['desplegar.sh sube el servidor sin mirar si la página se puede publicar', DESPLEGAR,
    'local/publicar-pagina.sh --revisar', 'true'],
   ['desplegar.sh deja de publicar la página', DESPLEGAR,
@@ -660,11 +661,47 @@ const MUTACIONES = [
   ['cualquier VERIFICADO_EN saltea la verificación', PUBLICAR,
    'if [ "${VERIFICADO_EN:-}" != "$(git rev-parse HEAD)" ]; then', 'if [ -z "${VERIFICADO_EN:-}" ]; then'],
   ['desplegar.sh no avisa qué commit ya verificó', DESPLEGAR,
-   'export VERIFICADO_EN=$(git rev-parse HEAD)', 'true']
+   'export VERIFICADO_EN=$(git rev-parse HEAD)', 'true'],
+  // La agenda de «Hoy» y la app instalada en el celular (1/12).
+  ['la agenda deja pasar los eventos sin título', CODIGO,
+   "  }).filter(function (e) {\n    return e.titulo !== '';\n  }).sort(", "  }).filter(function (e) {\n    return true;\n  }).sort("],
+  ['la agenda pone los de todo el día al final', CODIGO,
+   'if (a.todoElDia !== b.todoElDia) return a.todoElDia ? -1 : 1;', 'if (a.todoElDia !== b.todoElDia) return a.todoElDia ? 1 : -1;'],
+  ['la agenda muestra los montos de los títulos', INDEX,
+   "'<span class=\"ag-t\">' + esc(sinMontos(x.t)) + '</span></div>';", "'<span class=\"ag-t\">' + esc(x.t) + '</span></div>';"],
+  ['la agenda de la página pone los de todo el día al final', INDEX,
+   'if (a.todoElDia !== b.todoElDia) return a.todoElDia ? -1 : 1;', 'if (a.todoElDia !== b.todoElDia) return a.todoElDia ? 1 : -1;'],
+  ['la agenda de la página deja pasar los eventos sin título', INDEX,
+   '      if (!titulo) return;\n', ''],
+  ['la agenda de la página no escapa los títulos', INDEX,
+   "'<span class=\"ag-t\">' + esc(sinMontos(x.t)) + '</span></div>';", "'<span class=\"ag-t\">' + sinMontos(x.t) + '</span></div>';"],
+  ['la agenda no avisa que no pudo leer el calendario', INDEX,
+   "(ag.error ? '<div class=\"ag-error\">No pude leer el calendario</div>' : '')", "''"],
+  ['la agenda no tapa los mails de los títulos', CODIGO,
+   'titulo: taparMails(taparNumeros(e.titulo))', 'titulo: e.titulo'],
+  ['un calendario sin permiso rompe la app entera', CODIGO,
+   "    return { eventos: [], error: 'No pude leer el calendario.' };", '    throw err;'],
+  ['doGet deja de mandar la agenda', CODIGO,
+   'estado.agenda = leerAgendaHoy_(new Date());', ''],
+  ['doPost deja de mandar la agenda', CODIGO,
+   'estadoNuevo.agenda = leerAgendaHoy_(new Date());', ''],
+  ['Hoy en el estudio lista visitas que ya pagaron', CODIGO,
+   "function (v) { return v.estado === 'pendiente' && esHoy(v.fecha); }", 'function (v) { return esHoy(v.fecha); }'],
+  ['Hoy en el estudio lista recordatorios de otros días', CODIGO,
+   "return r.estado === 'pendiente' && esHoy(r.fecha) && !tikzetYaAprobado(r, filas);", "return r.estado === 'pendiente' && !tikzetYaAprobado(r, filas);"],
+  ['Hoy en el estudio no tapa los números del teléfono', CODIGO,
+   "return { nombre: tapar(v.nombre), hora: tapar(v.hora), edicion: tapar(v.edicion) };", "return { nombre: v.nombre, hora: v.hora, edicion: v.edicion };"],
+  ['publicar-pagina.sh da por buena la página sin mirar el manifest ni los íconos', PUBLICAR,
+   '    git show "FETCH_HEAD:$f" 2>/dev/null | cmp -s - "web/$f" || return 1',
+   '    [ "$f" != index.html ] || git show "FETCH_HEAD:$f" 2>/dev/null | cmp -s - "web/$f" || return 1'],
+  ['publicar-pagina.sh publica un ícono sin commitear', PUBLICAR,
+   '  if ! git cat-file -e "HEAD:web/$f" 2>/dev/null; then', '  if false; then'],
+  ['el manifest deja de ser de pantalla completa', MANIFEST,
+   '"display": "standalone"', '"display": "browser"']
 ];
 
 const original = {};
-[CODIGO, INDEX, PREVIEW, WEB, GENERAR_WEB, PUBLICAR, DESPLEGAR, REVISOR].forEach(f => { original[f] = fs.readFileSync(f, 'utf8'); });
+[CODIGO, INDEX, PREVIEW, WEB, GENERAR_WEB, PUBLICAR, DESPLEGAR, REVISOR, MANIFEST].forEach(f => { original[f] = fs.readFileSync(f, 'utf8'); });
 const restaurar = () => Object.keys(original).forEach(f => fs.writeFileSync(f, original[f]));
 process.on('exit', restaurar);
 process.on('SIGINT', () => { restaurar(); process.exit(1); });

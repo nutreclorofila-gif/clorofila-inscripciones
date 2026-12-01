@@ -1209,11 +1209,14 @@ caso(
   () => { try { G.cambioDeRespuesta(recsP, {}, 'uno', 'a'.repeat(1001), AHORA); return 'la aceptó'; } catch (e) { return /muy larga/.test(e.message) || e.message; } }
 );
 caso(
-  'la app sigue sin permiso para escribir la planilla',
+  'la app sigue sin permiso para escribir (planilla ni calendario)',
   'responder no puede costar el permiso de solo lectura: las respuestas van a las propiedades del script',
   () => {
     const m = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'apps-script', 'appsscript.json'), 'utf8'));
-    return (m.oauthScopes.length === 1 && /spreadsheets\.readonly$/.test(m.oauthScopes[0])) || JSON.stringify(m.oauthScopes);
+    // Desde el 1/12 también lee el calendario (la agenda de Hoy), pero solo leer:
+    // ningún permiso de los dos puede escribir.
+    const esperados = ['https://www.googleapis.com/auth/calendar.readonly', 'https://www.googleapis.com/auth/spreadsheets.readonly'];
+    return (JSON.stringify(m.oauthScopes.slice().sort()) === JSON.stringify(esperados)) || JSON.stringify(m.oauthScopes);
   }
 );
 

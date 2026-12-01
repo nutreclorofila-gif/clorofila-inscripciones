@@ -100,7 +100,7 @@ una alerta alta en vez de dejar de mostrar ediciones en silencio.
 
 | Solapa | Qué hay |
 |---|---|
-| **Inicio** | La pantalla principal (Leo, 14/11: «una pantalla principal y Cupos que sea una pestaña, pero que en la principal esté lo más importante de cupos»). Solo lo importante: la tarjeta **Pendientes**, los avisos rojos (sin montos) y **Próximas fechas**: un renglón por taller, curso o grupo confirmado que todavía no empezó, de las próximas dos semanas (y al menos tres), con el día, cuántos anotados y cuántos lugares libres o «Lleno», y si hay restricciones o gente esperando con lugar. Al tocar un renglón se abre su tarjeta en Cupos. Abajo, «Ver todos los cupos». Las gift cards, lo pasado y lo anulado no van acá (Leo, 14/11: «no sé si tiene sentido verlo, sí ver cosas importantes»). |
+| **Hoy** (por dentro sigue siendo `inicio`) | Arriba de todo, la **agenda del día** («Hoy, martes 1 de diciembre»): los eventos de todo el día de su Google Calendar y, por hora, los eventos con hora, las visitas que vienen a pagar hoy («Viene Fulana · edición») y los recordatorios de hoy; sin montos. Si el calendario no se pudo leer dice «No pude leer el calendario»; si no hay nada, «Nada agendado para hoy». Debajo, lo de siempre. La pantalla principal (Leo, 14/11: «una pantalla principal y Cupos que sea una pestaña, pero que en la principal esté lo más importante de cupos»). Solo lo importante: la tarjeta **Pendientes**, los avisos rojos (sin montos) y **Próximas fechas**: un renglón por taller, curso o grupo confirmado que todavía no empezó, de las próximas dos semanas (y al menos tres), con el día, cuántos anotados y cuántos lugares libres o «Lleno», y si hay restricciones o gente esperando con lugar. Al tocar un renglón se abre su tarjeta en Cupos. Abajo, «Ver todos los cupos». Las gift cards, lo pasado y lo anulado no van acá (Leo, 14/11: «no sé si tiene sentido verlo, sí ver cosas importantes»). |
 | **Cupos** | Una tarjeta por edición vigente (una que está **Cerrada y sin nadie anotado** no se hace: no aparece ni suma al cupo de arriba) con `anotados / cupo` en número grande, barra de ocupación, cobrado y cuántos deben. Se toca la tarjeta y se despliega la gente. Si hay gente esperando, el pie lo dice, y en verde *"esperando, y hay lugar"* cuando hay lugar libre. Quien está en la lista de espera pero ya se anotó en esa misma edición (mismo mail o mismo celular) no cuenta como que espera, ni acá ni en Alertas. Entre las ediciones, por fecha, los grupos privados confirmados de «Eventos y empresas» (ver *Grupos*), que no suman a ningún cupo. Abajo, las ediciones pasadas o cerradas, colapsadas, y la gente de la lista de espera que no se pudo atar a una fecha, con lo que escribió que quiere. |
 | **Plata** | Cobrado total de lo que viene, desglose por edición, lista de quién debe y cuánto, y el bloque de Tikzet. Incluye el curso que ya empezó y se sigue pagando en cuotas, aunque haya cerrado la inscripción: ahí figura solo quien está en la pestaña "Pagos en cuotas". |
 | **Gente** | Todos los inscriptos con buscador por nombre, mail o celular, y su estado de pago. |
@@ -326,8 +326,13 @@ El mes de inicio sale del nombre de la edición ("Octubre 2026") o, en las de ag
 pestaña ("Inscriptos Agosto 2026"); si no se puede saber, se le exigen todas las cuotas. Con
 un plan acordado mandan las fechas del plan. En Plata, **"Falta cobrar"** es solo lo que ya
 venció, y las cuotas que todavía no vencieron van aparte como **"Más adelante"**.
-- **No escribe nada en la planilla.** El único scope que pide es `spreadsheets.readonly`. Lo único que guarda
-  son las respuestas a los recordatorios, en las propiedades del script (ver Recordatorios).
+- **No escribe nada en la planilla.** Los scopes que pide son `spreadsheets.readonly` y, desde el 1/12 para la
+  agenda de Hoy, `calendar.readonly` (solo lee el calendario predeterminado de Leo). Lo único que guarda
+  son las respuestas a los recordatorios, en las propiedades del script (ver Recordatorios). El permiso del
+  calendario lo autoriza Leo una sola vez, al volver a desplegar; hasta entonces la agenda dice «No pude leer el calendario».
+- **Instalarla en el celular («Clorofila Hoy»).** `web/manifest.webmanifest` y los `web/icono-*.png` (que genera
+  `python3 local/generar-iconos.py`) se publican en `gh-pages` junto con la página, con `local/publicar-pagina.sh`.
+  No hay service worker a propósito: dejaría páginas viejas guardadas.
 
 ## Desplegar cambios
 
@@ -445,7 +450,7 @@ que copiaste de WhatsApp.
 Un recordatorio escrito con monto («debe la 3 ($4.800)») sale en Pendientes de Inicio sin el
 monto (17/11); el monto se ve en Alertas, al abrirlo.
 
-Lo primero que aparece al abrir la app es **Inicio**: pendientes, avisos y próximas fechas.
+Lo primero que aparece al abrir la app es **Hoy**: la agenda del día, pendientes, avisos y próximas fechas.
 Ningún monto: ni ahí, ni en las tarjetas de cada edición de Cupos. La tira de arriba con
 anotados, lugares libres y pagos pendientes se sacó el 14/11 (Leo: «no sé si tiene sentido»:
 sumaba cursos y talleres juntos); los lugares libres se ven por fecha en Inicio. La app se abre en el local y

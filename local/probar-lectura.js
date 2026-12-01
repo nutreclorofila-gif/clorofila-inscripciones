@@ -557,5 +557,188 @@ console.log('\n--- Lo que sale hacia el teléfono: solo lo que la pantalla usa -
     recortado ? 'se perdió: ' + [...new Set(perdidos)].join(', ') : 'no hay recorte: ' + error);
 }
 
+console.log('\n--- La agenda de hoy: calendario, visitas y recordatorios ---');
+// Importa porque: la pantalla «Hoy» es lo primero que mira Leo cada mañana. Un
+// evento sin título, el orden cambiado o un mail del título guardado en el
+// teléfono son errores que no se ven al probarla a mano un día cualquiera.
+// Las fechas son siempre relativas a hoy: con una fija, la prueba se rompe sola mañana.
+{
+  const { crear, cargarCon } = require('./entorno-google.js');
+  const AHORA = new Date();
+  const hoy0 = new Date(AHORA.getFullYear(), AHORA.getMonth(), AHORA.getDate());
+  const diaMas = (n) => new Date(hoy0.getFullYear(), hoy0.getMonth(), hoy0.getDate() + n);
+  const dma = (d) => String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+  const titulos = (l) => l.map(e => e.titulo);
+
+  // --- armarAgenda: la parte pura ---
+  const cruda = [
+    { titulo: 'Clase de la tarde', todoElDia: false, hora: '16:30', horaFin: '18:00' },
+    { titulo: '   ', todoElDia: false, hora: '08:00', horaFin: '09:00' },
+    { titulo: 'Cumpleaños de Fulano Test', todoElDia: true, hora: '', horaFin: '' },
+    { titulo: '', todoElDia: true, hora: '', horaFin: '' },
+    { titulo: 'Proveedor de verduras', todoElDia: false, hora: '09:15', horaFin: '09:45' },
+    { titulo: 'Feriado de prueba', todoElDia: true, hora: '', horaFin: '' },
+    { titulo: null, todoElDia: false, hora: '07:00', horaFin: '' },
+    { titulo: 'Reunión temprano', todoElDia: false, hora: '08:00', horaFin: '08:30' }
+  ];
+  const copia = JSON.stringify(cruda);
+  const ag = api.armarAgenda(cruda);
+  chequear('armarAgenda deja afuera los eventos sin título, con espacios o nulos',
+    ag.length === 5 && ag.every(e => e.titulo.trim() !== ''), JSON.stringify(titulos(ag)));
+  chequear('armarAgenda pone primero los de todo el día, en el orden en que vinieron',
+    JSON.stringify(titulos(ag).slice(0, 2)) === JSON.stringify(['Cumpleaños de Fulano Test', 'Feriado de prueba']), JSON.stringify(titulos(ag)));
+  chequear('y después por hora, de la más temprana a la más tarde',
+    JSON.stringify(titulos(ag).slice(2)) === JSON.stringify(['Reunión temprano', 'Proveedor de verduras', 'Clase de la tarde']), JSON.stringify(titulos(ag)));
+  chequear('los de todo el día salen con hora vacía y los otros conservan hora y horaFin',
+    ag[0].todoElDia === true && ag[0].hora === '' && ag[0].horaFin === '' &&
+    ag[4].todoElDia === false && ag[4].hora === '16:30' && ag[4].horaFin === '18:00', JSON.stringify(ag));
+  chequear('cada evento trae solo titulo, todoElDia, hora y horaFin',
+    ag.every(e => Object.keys(e).sort().join() === 'hora,horaFin,titulo,todoElDia'), JSON.stringify(ag[0]));
+  chequear('armarAgenda no toca la lista que recibe', JSON.stringify(cruda) === copia, 'la lista cambió');
+  chequear('con la misma hora, conserva el orden del calendario',
+    JSON.stringify(titulos(api.armarAgenda([
+      { titulo: 'Uno', todoElDia: false, hora: '10:00', horaFin: '' }, { titulo: 'Dos', todoElDia: false, hora: '10:00', horaFin: '' },
+      { titulo: 'Tres', todoElDia: false, hora: '10:00', horaFin: '' }]))) === JSON.stringify(['Uno', 'Dos', 'Tres']), 'cambió el orden');
+  chequear('sin lista (o con una lista vacía) devuelve una lista vacía',
+    api.armarAgenda().length === 0 && api.armarAgenda([]).length === 0, 'no devolvió []');
+  const tapada = api.armarAgenda([
+    { titulo: 'Llamar a mengana@ejemplo.com por el menú', todoElDia: false, hora: '10:00', horaFin: '' },
+    { titulo: 'Pasar por la cédula 1.234.567-8 y el cel 099 123 456', todoElDia: true, hora: '', horaFin: '' }]);
+  chequear('tapa los mails y los números largos de los títulos: quedan guardados en el teléfono',
+    !/@|ejemplo\.com|1\.234|099 123/.test(JSON.stringify(tapada)) && /Llamar a … por el menú/.test(tapada[1].titulo), JSON.stringify(tapada));
+  chequear('un número corto (una hora, una cantidad) no se tapa',
+    api.armarAgenda([{ titulo: 'Taller de 12 personas a las 19', todoElDia: false, hora: '19:00', horaFin: '' }])[0].titulo === 'Taller de 12 personas a las 19', 'se tapó de más');
+
+  // --- leerAgendaHoy_: convierte los CalendarEvent y no rompe si Google falla ---
+  const evento = (titulo, todoElDia, ini, fin) => ({
+    getTitle: () => titulo, isAllDayEvent: () => todoElDia, getStartTime: () => ini, getEndTime: () => fin });
+  const a = (h, m) => new Date(hoy0.getFullYear(), hoy0.getMonth(), hoy0.getDate(), h, m);
+  let pidioElDia = null;
+  const dosDig = (n) => String(n).padStart(2, '0');
+  const entorno = (calendario) => Object.assign(crear({ sheetsFalso: Sheets }), {
+    CalendarApp: calendario,
+    Session: { getScriptTimeZone: () => 'America/Montevideo' },
+    Utilities: Object.assign({}, crear({ sheetsFalso: Sheets }).Utilities,
+      { formatDate: (d, zona, formato) => zona === 'America/Montevideo' && formato === 'HH:mm' ? dosDig(d.getHours()) + ':' + dosDig(d.getMinutes()) : 'formato inesperado' })
+  });
+  const conEventos = entorno({ getDefaultCalendar: () => ({ getEventsForDay: (dia) => {
+    pidioElDia = dia;
+    return [evento('Clase', false, a(19, 0), a(21, 30)), evento('', false, a(8, 0), a(9, 0)),
+            evento('Día del patrimonio', true, hoy0, diaMas(1)), evento('Compras', false, a(9, 5), a(10, 0))];
+  } }) });
+  const GC = cargarCon(conEventos);
+  const leida = GC.leerAgendaHoy_(AHORA);
+  chequear('leerAgendaHoy_ pide el calendario predeterminado del día que se le da',
+    pidioElDia === AHORA, 'pidió: ' + pidioElDia);
+  chequear('y arma los eventos: todo el día primero, después por hora, sin el de título vacío',
+    JSON.stringify(leida) === JSON.stringify({ eventos: [
+      { titulo: 'Día del patrimonio', todoElDia: true, hora: '', horaFin: '' },
+      { titulo: 'Compras', todoElDia: false, hora: '09:05', horaFin: '10:00' },
+      { titulo: 'Clase', todoElDia: false, hora: '19:00', horaFin: '21:30' }] }), JSON.stringify(leida));
+  const sinPermiso = cargarCon(entorno({ getDefaultCalendar: () => { throw new Error('No tienes permiso para llamar a CalendarApp.getDefaultCalendar'); } }));
+  chequear('si falta el permiso del calendario, devuelve una lista vacía y el aviso, sin romper',
+    JSON.stringify(sinPermiso.leerAgendaHoy_(AHORA)) === JSON.stringify({ eventos: [], error: 'No pude leer el calendario.' }),
+    JSON.stringify(sinPermiso.leerAgendaHoy_(AHORA)));
+  chequear('sin CalendarApp (como en estas pruebas) tampoco rompe',
+    JSON.stringify(api.leerAgendaHoy_(AHORA)) === JSON.stringify({ eventos: [], error: 'No pude leer el calendario.' }), JSON.stringify(api.leerAgendaHoy_(AHORA)));
+
+  // --- doGet y doPost mandan la agenda, fuera de construirEstado ---
+  const PIN = '271828';
+  const prepararPin = (g, e) => e.PropertiesService.getScriptProperties().setProperty('PIN_HASH', g.hashPin(PIN));
+  prepararPin(GC, conEventos);
+  const rg = JSON.parse(GC.doGet({ parameter: { formato: 'json', pin: PIN } }).getContent());
+  chequear('doGet manda la agenda dentro del estado',
+    rg.ok === true && rg.estado.agenda && rg.estado.agenda.eventos.length === 3 && !rg.estado.agenda.error, JSON.stringify(rg).slice(0, 200));
+  const entorno2 = entorno({ getDefaultCalendar: () => { throw new Error('sin permiso'); } });
+  const GC2 = cargarCon(entorno2);
+  prepararPin(GC2, entorno2);
+  const rg2 = JSON.parse(GC2.doGet({ parameter: { formato: 'json', pin: PIN } }).getContent());
+  chequear('si el calendario falla, doGet responde bien igual, con todo lo demás y el aviso',
+    rg2.ok === true && rg2.estado.agenda.error === 'No pude leer el calendario.' && rg2.estado.ediciones.length > 0, JSON.stringify(rg2).slice(0, 200));
+  const rec = rg.ok ? rg.estado.alertas.filter(x => x.tipo === 'recordatorio')[0] : null;
+  if (rec) {
+    const rp = JSON.parse(GC.doPost({ postData: { contents: JSON.stringify({ pin: PIN, accion: 'responder', clave: rec.clave, texto: 'Hecho, gracias' }) } }).getContent());
+    chequear('doPost devuelve el estado con la agenda: la página lo reemplaza entero y se perdería',
+      rp.ok === true && rp.estado.agenda && rp.estado.agenda.eventos.length === 3, JSON.stringify(rp).slice(0, 200));
+  } else chequear('hay un recordatorio para probar doPost', false, 'sin recordatorios en los datos');
+  chequear('construirEstado (la parte pura) no trae la agenda: la agrega doGet',
+    !('agenda' in api.construirEstado(crudo, AHORA)), 'la trae');
+
+  // --- hoyEnElEstudio: lo del estudio que es de hoy ---
+  const encabezadoPanel = ['Actividad', 'Edición', 'Cupo', 'Anotados', 'Quedan', 'Estado'];
+  const crudoHoy = (visitas, recs) => ({
+    panelValores: [encabezadoPanel, ['Taller', 'Taller de prueba', '10', '0', '10', 'Abierto']],
+    panelFormulas: [['', '', '', '', '', ''], ['', '', '', "=COUNTIF('Inscriptos Prueba'!K:K;B2)", '', '']],
+    hojas: { 'Inscriptos Prueba': [['nombre', 'email', 'celular', 'actividad', 'horario', 'medio', 'comprobante', 'monto', 'verif', 'fecha', 'Edición']] },
+    extras: {
+      'Pagos en persona': [['Nombre', 'x', 'Edición', 'Día', 'Hora', 'Monto', 'Estado', 'Tally', 'Notas']].concat(visitas),
+      'Recordatorios': [['Qué', 'Para cuándo', 'Hora', 'Detalle', 'Estado', 'Quién lo cargó', 'Cargado el']].concat(recs)
+    }
+  });
+  const v = (nombre, dia, hora, estado, edicion) => [nombre, '', edicion || 'Taller de prueba', dma(dia), hora, '', estado, '', ''];
+  const r = (que, dia, hora, estado) => [que, dia ? dma(dia) : '', hora, '', estado, '', ''];
+  const eh = api.construirEstado(crudoHoy([
+    v('Mengana Prueba', diaMas(0), '19:00', 'Pendiente'),
+    v('Fulano Test', diaMas(0), '10:30', ''),
+    v('Zutana Prueba', diaMas(0), '', 'Pendiente'),
+    v('Pagó Prueba', diaMas(0), '11:00', 'Pagó'),
+    v('Mañana Prueba', diaMas(1), '09:00', 'Pendiente'),
+    v('Ayer Prueba', diaMas(-1), '09:00', 'Pendiente'),
+    v('No Vino Prueba', diaMas(0), '12:00', 'No vino')
+  ], [
+    r('Llamar al proveedor de prueba', diaMas(0), '15:00', 'Pendiente'),
+    r('Comprar verduras de prueba', diaMas(0), '9.30 h', 'Pendiente'),
+    r('Algo sin hora de prueba', diaMas(0), '', 'Pendiente'),
+    r('Algo ya hecho', diaMas(0), '08:00', 'Hecho'),
+    r('Algo delegado', diaMas(0), '08:30', 'Delegado'),
+    r('Algo cancelado', diaMas(0), '08:45', 'Cancelado'),
+    r('Algo de mañana', diaMas(1), '08:00', 'Pendiente'),
+    r('Algo de ayer', diaMas(-1), '08:00', 'Pendiente'),
+    r('Algo sin fecha', null, '08:00', 'Pendiente')
+  ]), AHORA);
+  chequear('el estado trae hoyEnElEstudio con visitas y recordatoriosHoy',
+    !!eh.hoyEnElEstudio && Array.isArray(eh.hoyEnElEstudio.visitas) && Array.isArray(eh.hoyEnElEstudio.recordatoriosHoy),
+    JSON.stringify(eh.hoyEnElEstudio));
+  chequear('las visitas son solo las de hoy que siguen pendientes (un estado vacío cuenta como pendiente), por hora y sin hora al final',
+    JSON.stringify(eh.hoyEnElEstudio.visitas.map(x => x.nombre)) === JSON.stringify(['Fulano Test', 'Mengana Prueba', 'Zutana Prueba']),
+    JSON.stringify(eh.hoyEnElEstudio.visitas));
+  chequear('cada visita trae solo nombre, hora y edición',
+    JSON.stringify(eh.hoyEnElEstudio.visitas[1]) === JSON.stringify({ nombre: 'Mengana Prueba', hora: '19:00', edicion: 'Taller de prueba' }),
+    JSON.stringify(eh.hoyEnElEstudio.visitas[1]));
+  chequear('los recordatorios son solo los de hoy y pendientes (ni hechos, ni delegados, ni cancelados, ni otros días), por hora',
+    JSON.stringify(eh.hoyEnElEstudio.recordatoriosHoy.map(x => x.que)) === JSON.stringify(['Comprar verduras de prueba', 'Llamar al proveedor de prueba', 'Algo sin hora de prueba']),
+    JSON.stringify(eh.hoyEnElEstudio.recordatoriosHoy));
+  chequear('cada recordatorio trae solo qué y hora',
+    JSON.stringify(eh.hoyEnElEstudio.recordatoriosHoy[1]) === JSON.stringify({ que: 'Llamar al proveedor de prueba', hora: '15:00' }),
+    JSON.stringify(eh.hoyEnElEstudio.recordatoriosHoy[1]));
+  const vacioHoy = api.construirEstado(crudoHoy([], []), AHORA).hoyEnElEstudio;
+  chequear('sin nada para hoy, las dos listas vienen vacías (nunca faltan)',
+    JSON.stringify(vacioHoy) === JSON.stringify({ visitas: [], recordatoriosHoy: [] }), JSON.stringify(vacioHoy));
+  const ayerSolo = api.construirEstado(crudoHoy([v('Ayer Prueba', diaMas(-1), '09:00', 'Pendiente')], [r('Algo de ayer', diaMas(-1), '08:00', 'Pendiente')]), AHORA).hoyEnElEstudio;
+  chequear('lo atrasado no entra en hoy: eso va en las alertas',
+    ayerSolo.visitas.length === 0 && ayerSolo.recordatoriosHoy.length === 0, JSON.stringify(ayerSolo));
+  chequear('un «aprobar en Tikzet» que ya se aprobó no figura hoy, igual que en las alertas',
+    api.armarHoyEnElEstudio([], [{ estado: 'pendiente', fecha: hoy0, que: 'Aprobar en Tikzet a Fulano Test', hora: '10:00' },
+                                 { estado: 'pendiente', fecha: hoy0, que: 'Aprobar en Tikzet a Mengana Prueba', hora: '11:00' }],
+      [{ nombre: 'Fulano Test', medioPago: 'Tikzet', comprobante: '', verificado: 'Verificado' }], AHORA)
+      .recordatoriosHoy.map(x => x.que).join() === 'Aprobar en Tikzet a Mengana Prueba', 'no se filtró');
+  chequear('la forma del estado es la 5', api.FORMA_ESTADO === 5 && eh.forma === 5, 'forma ' + eh.forma);
+
+  // --- lo que sale hacia el teléfono ---
+  const hostil = api.construirEstado(crudoHoy(
+    [v('Mengana Prueba mengana@ejemplo.com', diaMas(0), '10:00', 'Pendiente', 'Taller, cel 099 123 456')],
+    [r('Pasar por la cédula 1.234.567-8 de Fulano Test', diaMas(0), '11:00', 'Pendiente')]), AHORA);
+  const alTelefono = api.paraElTelefono(hostil);
+  chequear('hoyEnElEstudio llega al teléfono con mails y números largos tapados',
+    !/@|ejemplo\.com|099 123|1\.234/.test(JSON.stringify(alTelefono.hoyEnElEstudio)) &&
+    /Fulano Test/.test(JSON.stringify(alTelefono.hoyEnElEstudio)), JSON.stringify(alTelefono.hoyEnElEstudio));
+  chequear('y solo lleva esas dos listas, con los campos de la pantalla',
+    Object.keys(alTelefono.hoyEnElEstudio).sort().join() === 'recordatoriosHoy,visitas' &&
+    Object.keys(alTelefono.hoyEnElEstudio.visitas[0]).sort().join() === 'edicion,hora,nombre' &&
+    Object.keys(alTelefono.hoyEnElEstudio.recordatoriosHoy[0]).sort().join() === 'hora,que', JSON.stringify(alTelefono.hoyEnElEstudio));
+  chequear('el recorte no toca lo que usa el servidor',
+    /@/.test(JSON.stringify(hostil.hoyEnElEstudio)), 'se tapó el original');
+}
+
 console.log('\n' + (fallas === 0 ? 'LECTURA VERIFICADA' : fallas + ' FALLAS'));
 process.exit(fallas ? 1 : 0);

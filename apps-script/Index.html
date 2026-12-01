@@ -4,7 +4,17 @@
     <base target="_top">
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <title>Clorofila — Inscripciones</title>
+    <title>Clorofila Hoy</title>
+    <!-- Para instalarla en el celular («Agregar a inicio»). Sin service worker a
+         propósito: dejaría páginas viejas guardadas y la app ya tiene su propia
+         copia de los datos para abrir sin señal. -->
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="icono-180.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Clorofila Hoy">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="theme-color" content="#2D4A3E">
   </head>
   <body>
 <!-- Clorofila — Inscripciones. Pantalla única, pensada para el celu. -->
@@ -176,6 +186,19 @@
      «mejorá los botones, ver todo por ejemplo»). */
   .boton-ir { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px;
               background: var(--verde-fondo); color: var(--verde); font-size: 14px; font-weight: 600; flex: none; }
+  /* Agenda de Hoy: calendario, visitas y recordatorios del día, una lista corta. */
+  .agenda { background: var(--papel); border: 1px solid var(--linea); border-radius: 14px;
+            padding: 10px 12px 6px; margin-bottom: 12px; }
+  .agenda-tit { margin: 0 0 4px; font-size: 16px; font-weight: 700; }
+  .ag-fila { display: flex; align-items: baseline; gap: 10px; font-size: 14px; padding: 6px 0;
+             border-top: 1px solid var(--linea); }
+  .ag-fila:first-of-type { border-top: 0; }
+  .ag-hora { flex: 0 0 62px; font-size: 13px; font-weight: 600; color: var(--tenue);
+             font-variant-numeric: tabular-nums; }
+  .ag-hora small { display: block; font-size: 11px; font-weight: 400; }
+  .ag-t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .ag-nada { color: var(--tenue); font-size: 14px; padding: 6px 0; }
+  .ag-error { color: var(--tenue); font-size: 12px; padding: 4px 0 6px; }
   /* Próximas fechas de Inicio: un renglón por fecha, se toca para abrirla en Cupos. */
   .prox { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; font: inherit;
           color: var(--texto); background: var(--papel); border: 1px solid var(--linea); border-radius: 12px;
@@ -289,7 +312,7 @@
 <div class="wrap">
   <header>
     <div class="tituloFila">
-      <h1>Inscripciones</h1>
+      <h1>Clorofila Hoy</h1>
       <div class="botonesCabecera">
         <button class="refrescar oculto" id="btnRefrescar" type="button">Actualizar</button>
         <button class="salir oculto" id="btnSalir" type="button">Salir</button>
@@ -328,7 +351,7 @@
    * igual a FORMA_ESTADO de Codigo.gs (verificar.sh lo controla) y se suben
    * juntas. Si el servidor manda otra, avisoDeVersion() lo dice en pantalla.
    */
-  var FORMA_ESPERADA = 4;
+  var FORMA_ESPERADA = 5;
 
   /** Después de esto, lo guardado no se muestra más y hay que buscar de nuevo. */
   var VIDA_CACHE = 3 * 24 * 60 * 60 * 1000;   // 3 días
@@ -825,7 +848,7 @@
     var altas = DATOS.resumen.alertasAltas;
     var total = DATOS.resumen.alertasTotal;
     var defs = [
-      ['inicio', 'Inicio', 0],
+      ['inicio', 'Hoy', 0],
       ['cupos', 'Cupos', 0],
       ['plata', 'Plata', 0],
       ['gente', 'Gente', 0],
@@ -956,13 +979,71 @@
     // Los recordatorios van juntos en UNA tarjeta compacta (solo el título): el
     // 5/10 hubo 12 alertas altas y la portada era una pared roja.
     var urgentes = DATOS.alertas.filter(function (a) { return a.nivel === 'alta' && !esCargada(a); });
-    var html = tarjetaPendientes() + urgentes.map(avisoSinPlata).join('');
+    var html = tarjetaAgenda() + tarjetaPendientes() + urgentes.map(avisoSinPlata).join('');
     var prox = proximasFechas();
     html += '<div class="seccion">Próximas fechas</div>' + (prox.length
       ? prox.map(filaProxima).join('')
       : '<div class="vacio">No hay talleres ni grupos en los próximos días.</div>');
     html += '<button class="ver-cupos" type="button" data-ir="cupos">Ver todos los cupos ›</button>';
     return html;
+  }
+
+  var DIAS_LARGOS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  var MESES_LARGOS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
+                      'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  /** «Hoy, martes 1 de diciembre». */
+  function tituloDeHoy(d) {
+    return 'Hoy, ' + DIAS_LARGOS[d.getDay()] + ' ' + d.getDate() + ' de ' + MESES_LARGOS[d.getMonth()];
+  }
+
+  /** Minutos desde la medianoche de «19:00», «9.30 h» o «19h»; null si no es una hora. */
+  function minutosDeHora(t) {
+    var m = String(t || '').trim().match(/^(\d{1,2})(?:[:.h](\d{2}))?\s*(?:h|hs)?$/i);
+    if (!m || Number(m[1]) > 23 || (m[2] && Number(m[2]) > 59)) return null;
+    return Number(m[1]) * 60 + Number(m[2] || 0);
+  }
+
+  /**
+   * Lo primero de «Hoy»: una agenda corta con el día. Primero lo de todo el día;
+   * después, por hora, lo del calendario, las visitas que vienen a pagar y los
+   * recordatorios de hoy (lo que no trae hora, al final). Los datos viejos
+   * guardados en el teléfono no traen agenda ni hoyEnElEstudio: sin ellos se
+   * dibuja igual. Todo lo que viene de afuera pasa por esc() y sinMontos(): es
+   * la portada y no lleva plata.
+   */
+  function tarjetaAgenda() {
+    var ag = DATOS.agenda || {};
+    var est = DATOS.hoyEnElEstudio || {};
+    var items = [];
+    (ag.eventos || []).forEach(function (e) {
+      var titulo = String((e && e.titulo) || '').trim();
+      if (!titulo) return;
+      items.push({ todoElDia: !!e.todoElDia, min: e.todoElDia ? null : minutosDeHora(e.hora),
+                   hora: e.todoElDia ? '' : (e.hora || ''), fin: e.todoElDia ? '' : (e.horaFin || ''), t: titulo });
+    });
+    (est.visitas || []).forEach(function (v) {
+      items.push({ todoElDia: false, min: minutosDeHora(v.hora), hora: v.hora || '', fin: '',
+                   t: 'Viene ' + (v.nombre || 'alguien') + (v.edicion ? ' · ' + v.edicion : '') });
+    });
+    (est.recordatoriosHoy || []).forEach(function (r) {
+      items.push({ todoElDia: false, min: minutosDeHora(r.hora), hora: r.hora || '', fin: '', t: r.que || '' });
+    });
+    items.forEach(function (x, i) { x.orden = i; });
+    items.sort(function (a, b) {
+      if (a.todoElDia !== b.todoElDia) return a.todoElDia ? -1 : 1;
+      if (a.min !== b.min) return a.min === null ? 1 : b.min === null ? -1 : a.min - b.min;
+      return a.orden - b.orden;
+    });
+    var cuerpo = items.map(function (x) {
+      var h = x.todoElDia ? '<small>Todo el día</small>'
+            : esc(x.hora) + (x.fin ? '<small>' + esc(x.fin) + '</small>' : '');
+      return '<div class="ag-fila"><span class="ag-hora">' + h + '</span>' +
+             '<span class="ag-t">' + esc(sinMontos(x.t)) + '</span></div>';
+    }).join('');
+    // Con el calendario sin leer no se dice «nada agendado»: no se sabe.
+    if (!items.length && !ag.error) cuerpo = '<div class="ag-nada">Nada agendado para hoy</div>';
+    return '<div class="agenda"><h2 class="agenda-tit">' + esc(tituloDeHoy(new Date())) + '</h2>' + cuerpo +
+           (ag.error ? '<div class="ag-error">No pude leer el calendario</div>' : '') + '</div>';
   }
 
   /**
