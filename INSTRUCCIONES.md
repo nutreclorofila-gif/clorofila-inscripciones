@@ -1,6 +1,8 @@
 # Clorofila — Inscripciones en el celu
 
-App web **solo lectura** para ver el estado de las inscripciones desde el teléfono.
+App web para ver el estado de las inscripciones desde el teléfono. Es de lectura, con dos excepciones
+chicas: tachar con ✓ un recordatorio de la planilla (una sola celda, la del Estado) y tachar una tarea del
+To Do de Microsoft (ver *Tareas y To Do*).
 Misma familia que `~/Proyectos/clorofila-comandas`: un solo archivo, sin build, mobile-first.
 
 ## URL
@@ -100,7 +102,8 @@ una alerta alta en vez de dejar de mostrar ediciones en silencio.
 
 | Solapa | Qué hay |
 |---|---|
-| **Hoy** (por dentro sigue siendo `inicio`) | Arriba de todo, la **agenda del día** («Hoy, martes 1 de diciembre»): los eventos de todo el día de su Google Calendar y, por hora, los eventos con hora, las visitas que vienen a pagar hoy («Viene Fulana · edición») y los recordatorios de hoy; sin montos. Si el calendario no se pudo leer dice «No pude leer el calendario»; si no hay nada, «Nada agendado para hoy». Debajo, lo de siempre. La pantalla principal (Leo, 14/11: «una pantalla principal y Cupos que sea una pestaña, pero que en la principal esté lo más importante de cupos»). Solo lo importante: la tarjeta **Pendientes**, los avisos rojos (sin montos) y **Próximas fechas**: un renglón por taller, curso o grupo confirmado que todavía no empezó, de las próximas dos semanas (y al menos tres), con el día, cuántos anotados y cuántos lugares libres o «Lleno», y si hay restricciones o gente esperando con lugar. Al tocar un renglón se abre su tarjeta en Cupos. Abajo, «Ver todos los cupos». Las gift cards, lo pasado y lo anulado no van acá (Leo, 14/11: «no sé si tiene sentido verlo, sí ver cosas importantes»). |
+| **Hoy** (por dentro sigue siendo `inicio`) | Arriba de todo, la **agenda del día** («Hoy, martes 1 de diciembre»): los eventos de todo el día de su Google Calendar y, por hora, los eventos con hora, las visitas que vienen a pagar hoy («Viene Fulana · edición»), los recordatorios de hoy y, al final y sin hora, las tareas del To Do que vencen hoy; sin montos. Bajo la agenda, un renglón chico «N tareas pendientes ›» que lleva a Tareas. Si el calendario no se pudo leer dice «No pude leer el calendario»; si no hay nada, «Nada agendado para hoy». Debajo, lo de siempre. La pantalla principal (Leo, 14/11: «una pantalla principal y Cupos que sea una pestaña, pero que en la principal esté lo más importante de cupos»). Solo lo importante: los avisos rojos (sin montos) y **Próximas fechas**: un renglón por taller, curso o grupo confirmado que todavía no empezó, de las próximas dos semanas (y al menos tres), con el día, cuántos anotados y cuántos lugares libres o «Lleno», y si hay restricciones o gente esperando con lugar. Al tocar un renglón se abre su tarjeta en Cupos. Abajo, «Ver todos los cupos». Las gift cards, lo pasado y lo anulado no van acá (Leo, 14/11: «no sé si tiene sentido verlo, sí ver cosas importantes»). |
+| **Tareas** (segunda solapa, con globo de cantidad) | Lo que Leo tiene que hacer, con un **✓** de 48 px en cada renglón. Dos grupos: **«Tu To Do»** (la lista «Clorofila» de Microsoft To Do: importantes y vencidas primero, después por vencimiento) y **«Recordatorios de la planilla»** (los que siguen Pendiente: atrasados primero, el más viejo arriba; después por fecha y hora; sin fecha al final). Sin montos. Al tocar ✓ el renglón se va y abajo aparece «Hecho · Deshacer» durante 6 segundos: recién ahí se avisa al servidor; si toca Deshacer antes, no se mandó nada. Si el pedido ya salió, Deshacer manda «reabrir». Si el servidor dice que no, el renglón vuelve y se ve el error. Si el To Do no está conectado dice «El To Do todavía no está conectado». Los datos guardados de un servidor viejo dicen «Tocá Actualizar». Los recordatorios que Leo ya respondió desde la app no figuran: los hace Claude. |
 | **Cupos** | Una tarjeta por edición vigente (una que está **Cerrada y sin nadie anotado** no se hace: no aparece ni suma al cupo de arriba) con `anotados / cupo` en número grande, barra de ocupación, cobrado y cuántos deben. Se toca la tarjeta y se despliega la gente. Si hay gente esperando, el pie lo dice, y en verde *"esperando, y hay lugar"* cuando hay lugar libre. Quien está en la lista de espera pero ya se anotó en esa misma edición (mismo mail o mismo celular) no cuenta como que espera, ni acá ni en Alertas. Entre las ediciones, por fecha, los grupos privados confirmados de «Eventos y empresas» (ver *Grupos*), que no suman a ningún cupo. Abajo, las ediciones pasadas o cerradas, colapsadas, y la gente de la lista de espera que no se pudo atar a una fecha, con lo que escribió que quiere. |
 | **Plata** | Cobrado total de lo que viene, desglose por edición, lista de quién debe y cuánto, y el bloque de Tikzet. Incluye el curso que ya empezó y se sigue pagando en cuotas, aunque haya cerrado la inscripción: ahí figura solo quien está en la pestaña "Pagos en cuotas". |
 | **Gente** | Todos los inscriptos con buscador por nombre, mail o celular, y su estado de pago. |
@@ -120,7 +123,7 @@ Además:
 - **Copiar la lista de anotados** de una edición: título, cupo y solo los nombres (sin estado
   de pago ni montos), para pegarla en el grupo o mandarla a la cocina.
 - **Funciona sin señal**: guarda el último estado en el teléfono y lo muestra enseguida al
-  abrir, mientras busca lo nuevo, con un cartel en las seis solapas que dice de cuándo es y
+  abrir, mientras busca lo nuevo, con un cartel en las siete solapas que dice de cuándo es y
   por qué no es lo de ahora. Lo guardado va junto al PIN con que se obtuvo, pero como el PIN
   también queda guardado, quien abra la app en el teléfono desbloqueado la ve: lo que protege
   es el bloqueo del teléfono y el botón **Salir** (ver *Lo que queda guardado en el teléfono*).
@@ -136,7 +139,7 @@ La app dice qué pasó y no toca el PIN, salvo que el servidor lo rechace:
 | Google contesta con su página de error (el 403 cuando se revoca el permiso) | "Google no mandó los datos (error 403). Puede que haya que volver a autorizar la app." |
 | El teléfono está sin señal | "El teléfono está sin señal." |
 | El pedido queda colgado | A los 8 segundos avisa que sigue esperando; a los 30 corta y lo dice. |
-| La página y el servidor quedaron de versiones distintas (se publicó uno solo, o el teléfono tiene la página vieja) | Un aviso en las seis solapas, sin montos: *"Cerrá la app y abrila de nuevo"* o *"Tocá Actualizar"*, y si sigue, que hay que volver a publicar. Ver *Desplegar cambios*. |
+| La página y el servidor quedaron de versiones distintas (se publicó uno solo, o el teléfono tiene la página vieja) | Un aviso en las siete solapas, sin montos: *"Cerrá la app y abrila de nuevo"* o *"Tocá Actualizar"*, y si sigue, que hay que volver a publicar. Ver *Desplegar cambios*. |
 
 Si hay datos guardados, en todos los casos menos el primero se muestran esos datos con el
 motivo en el cartel amarillo. Lo prueba `local/probar-arranque.js`.
@@ -288,19 +291,51 @@ Hora, Detalle, Estado (Pendiente / Hecho / Cancelado), Quién lo cargó, Cargado
   **No aparece en la app** ni en los mails. Leo, 15/10/2026: «en la app quedan los pendientes
   importantes, no de conversaciones», como alguien que pasa por el estudio o alguien que debe
   plata. El seguimiento de un chat (¿eligió fecha?, ¿contestó la propuesta?) va como Delegado.
-- En la portada, todo va en UNA tarjeta chica «Pendientes»: hasta 4 renglones de una línea
-  (lo que viene a pagar y lo de hoy primero) y el resto como cantidad.
+- En la portada ya no hay tarjeta «Pendientes» (2/12): los recordatorios están en la solapa **Tareas**,
+  con su ✓, y en Hoy queda el renglón «N tareas pendientes ›». El detalle sigue en Alertas.
 - Por mail (proyecto `avisos/`): uno al cargarlo, y entra en el resumen diario de las 9
   junto con los pagos en persona; uno si pasó la fecha y sigue Pendiente.
 - **Responder desde el celu** (5/10): cada recordatorio Pendiente tiene un botón «Responder».
   La respuesta se guarda en las propiedades del script (`respuesta:<Qué normalizado>`), NO en
-  la planilla; la app sigue con permiso de solo lectura. Va por POST (`doPost`), con el PIN.
-  Lo respondido sale de «Pendientes» y pasa a «Ya respondiste: lo hace Claude». Las sesiones
+  la planilla. Va por POST (`doPost`), con el PIN.
+  Lo respondido sale de Tareas y pasa a «Ya respondiste: lo hace Claude» (en Alertas). Las sesiones
   la leen con `node local/respuestas.js`, la hacen y ponen Hecho: ahí la respuesta se borra
   sola (cada envío limpia las de filas que ya no están Pendiente). Texto vacío = borrarla.
 - **Quién la mantiene al día:** la rutina Check inscripciones (paso 7e) ejecuta las respuestas,
   cierra lo que ya tiene evidencia de resuelto y carga lo nuevo; Seguimiento y la sesión de
   auditoría cierran sus filas en el momento.
+
+## Tareas y To Do
+
+La solapa **Tareas** junta los recordatorios Pendiente de la planilla y la lista **«Clorofila»** del
+Microsoft To Do de Leo, cada uno con su ✓ (ver la tabla de *Qué muestra*). El ✓ de un recordatorio pone
+**Hecho** en la columna E de su fila; el de una tarea del To Do la marca como completada en Microsoft.
+Deshacer vuelve a **Pendiente** o a «sin empezar». Nunca borra nada.
+
+**Conectar el To Do (una sola vez, y otra vez si Microsoft cierra la sesión).** La app tiene su sesión
+PROPIA de Microsoft, aparte de la de `todo.py` en la compu: no comparten archivo ni token. Se hace desde el
+editor de Apps Script (la sesión de Leo, con la cuenta `nutreclorofila`), después de desplegar:
+
+1. Ejecutar **`autorizarEscritura()`**. Es lo que hace que Google pida el permiso nuevo sobre la planilla
+   (ya no es solo lectura); Leo lo acepta. Solo lee el título de la planilla. Si pide también el permiso de
+   «conectarse a un servicio externo» (`script.external_request`), aceptarlo.
+2. Ejecutar **`conectarToDo()`**. En el registro de ejecución aparece un código («CÓDIGO: ABCD1234») y la
+   dirección `https://microsoft.com/devicelogin`. **Leo lo tipea él**, en esa página, iniciando sesión con la
+   cuenta de Microsoft donde está el To Do. El código dura unos 15 minutos.
+3. Con el código ya escrito, ejecutar **`terminarToDo()`**. Si dice «Todavía no escribiste el código», falta el
+   paso anterior. Con «To Do conectado.» ya está: el refresh_token queda en las propiedades del script
+   (`TODO_REFRESH_TOKEN`; no se escribe en el registro ni en el repo).
+
+Mientras no se conecte, la solapa dice «El To Do todavía no está conectado» y todo lo demás anda igual. Si
+Microsoft rechaza la sesión, la solapa dice «No pude leer el To Do.» y hay que repetir los pasos 2 y 3.
+`conectarToDo()` y `terminarToDo()` son funciones de editor (por eso no terminan en «_»): no se pueden
+llamar desde la URL pública, que solo responde a `doGet` y `doPost` con el PIN.
+
+El permiso de Microsoft es `Tasks.ReadWrite` (el más chico que ofrece Graph: toda la cuenta de To Do, no una
+lista). Lo que lo limita es el código: solo lee y parcha tareas de la lista cuyo nombre es «Clorofila», con el
+id de ESA lista, y el id de la tarea tiene que ser texto con la forma de un id de Graph. Los títulos pasan por
+`taparMails` y `taparNumeros` antes de ir al teléfono. En Hoy, la agenda suma las tareas que vencen ese día,
+sin hora, al final.
 
 ## Pagos en cuotas
 
@@ -326,10 +361,17 @@ El mes de inicio sale del nombre de la edición ("Octubre 2026") o, en las de ag
 pestaña ("Inscriptos Agosto 2026"); si no se puede saber, se le exigen todas las cuotas. Con
 un plan acordado mandan las fechas del plan. En Plata, **"Falta cobrar"** es solo lo que ya
 venció, y las cuotas que todavía no vencieron van aparte como **"Más adelante"**.
-- **No escribe nada en la planilla.** Los scopes que pide son `spreadsheets.readonly` y, desde el 1/12 para la
-  agenda de Hoy, `calendar.readonly` (solo lee el calendario predeterminado de Leo). Lo único que guarda
-  son las respuestas a los recordatorios, en las propiedades del script (ver Recordatorios). El permiso del
-  calendario lo autoriza Leo una sola vez, al volver a desplegar; hasta entonces la agenda dice «No pude leer el calendario».
+- **Escribe UNA sola celda en la planilla** (desde el 2/12): el Estado (columna E) de una fila de la
+  pestaña Recordatorios, a «Hecho» o a «Pendiente» (Deshacer). Google no tiene un permiso más chico que el
+  de toda la planilla, así que los scopes que pide ahora son `spreadsheets` (antes `spreadsheets.readonly`),
+  `calendar.readonly` (solo lee el calendario predeterminado de Leo) y `script.external_request` (para
+  hablar con Microsoft). Lo que compensa el permiso grande es que la ÚNICA escritura del código es
+  `escribirEstadoRecordatorio_`, que valida la pestaña, la columna, la fila y el valor, y que
+  `local/probar-codigo.js` falla si aparece cualquier otra (`append`, `batchUpdate`, `clear`, `SpreadsheetApp`…).
+  Antes de escribir, el servidor relee esa fila y, si el Qué ya no es el recordatorio que Leo tocó (alguien
+  reordenó filas), no escribe y dice «Ese recordatorio cambió en la planilla; tocá Actualizar». Tampoco pisa un
+  Cancelado o un Delegado. Lo demás que guarda son las respuestas a los recordatorios, en las propiedades del
+  script (ver Recordatorios).
 - **Instalarla en el celular («Clorofila Hoy»).** `web/manifest.webmanifest` y los `web/icono-*.png` (que genera
   `python3 local/generar-iconos.py`) se publican en `gh-pages` junto con la página, con `local/publicar-pagina.sh`.
   No hay service worker a propósito: dejaría páginas viejas guardadas.
@@ -339,7 +381,7 @@ venció, y las cuotas que todavía no vencieron van aparte como **"Más adelante
 Son dos piezas y se publican en este orden: **primero el servidor, después la página.** La
 página nueva lee campos que agrega el servidor nuevo; al revés, si el servidor falla, en el
 teléfono queda una pantalla que espera datos que nadie le manda. Si igual quedan de versiones
-distintas, la app lo avisa en las seis solapas (*"Los datos vienen de una versión anterior
+distintas, la app lo avisa en las siete solapas (*"Los datos vienen de una versión anterior
 de la app"* o *"Esta pantalla es más vieja que los datos"*): la marca es `FORMA_ESTADO` en
 `Codigo.gs` y `FORMA_ESPERADA` en `Index.html`, y se suben juntas, en 1, cada vez que el
 estado gana, pierde o cambia un campo que la página lee.
@@ -416,19 +458,19 @@ pruebas. Una prueba que nunca falla no prueba nada, y eso no se ve leyéndola.
 
 | Suite | Qué prueba |
 |---|---|
-| `local/probar-codigo.js` | Control estático de `Codigo.gs` **antes de pegarlo**: que parsee, que no llame funciones que no existen, que no vuelva a usar `SpreadsheetApp`, que no escriba en la planilla y que el servidor no sirva ninguna página (sin `HtmlService`). |
+| `local/probar-codigo.js` | Control estático de `Codigo.gs` **antes de pegarlo**: que parsee, que no llame funciones que no existen, que no vuelva a usar `SpreadsheetApp`, que la ÚNICA escritura en la planilla sea la de `escribirEstadoRecordatorio_` (y que valide pestaña, columna, fila y valor), que todo pedido a Microsoft salga por un solo lugar y que el servidor no sirva ninguna página (sin `HtmlService`). |
 | `local/probar.js` | Los conteos contra el Panel real, edición por edición: anotados, cupo y personas. |
 | `local/casos-limite.js` | Escenarios plausibles de la planilla que podrían romperla, incluidas las alertas de sobrecupo, fórmula que no se entiende y Panel lleno. |
-| `local/probar-lectura.js` | `leerPlanilla()` con un Sheets falso: qué pestañas lee y cuáles no, y cuándo el Panel llegó al tope de filas que se leen. Y que `doGet` no mande al teléfono comprobantes, mails ni montos que la pantalla no muestra, y sí su marca de versión. |
+| `local/probar-lectura.js` | `leerPlanilla()` con un Sheets falso: qué pestañas lee y cuáles no, y cuándo el Panel llegó al tope de filas que se leen. Y que `doGet` no mande al teléfono comprobantes, mails ni montos que la pantalla no muestra, y sí su marca de versión. También la escritura de «Hecho» (fila inválida, clave que no coincide, valor, columna o pestaña fuera de lo permitido: no escribe nada) y el To Do de Microsoft con un Graph de mentira (la parte pura, la sesión, las fallas, el id de la tarea y que todo pedido vaya a Microsoft). |
 | `local/probar-avisos.js` | Los mails de «Pagos en persona» y «Recordatorios» (`avisos/Avisos.gs`): aviso al cargar una visita, un resumen por día desde las 9 con HOY / Mañana en el asunto, una vez si el día pasó sin marcar, nada si no hay pendientes, y sin datos de contacto. |
 | `local/probar-pin.js` | Que sin el PIN correcto no salga nada, y el freno a los intentos. |
 | `local/probar-planilla-a-mano.js` | Cómo se puede escribir la fórmula del Panel, la lista de espera y las gift cards, y que lo que no se pudo leer termine en una alerta. |
 | `local/probar-cache.js` | Qué queda guardado en el teléfono, cuándo vence y que "Salir" lo borre. |
-| `local/probar-vistas.js` | Las cinco solapas con datos nuevos, con un backend viejo y con la planilla vacía. También la tarjeta de Cupos abierta (el chip dice cuánto falta, no cuánto pagó) y las gift cards de Plata (lo cobrado por adelantado suma solo las cobradas sin usar; las de Estado «Pendiente» van aparte, como «pendientes de confirmar pago»). |
+| `local/probar-vistas.js` | Las cinco solapas con datos nuevos, con un backend viejo y con la planilla vacía. También la tarjeta de Cupos abierta (el chip dice cuánto falta, no cuánto pagó) y las gift cards de Plata (lo cobrado por adelantado suma solo las cobradas sin usar; las de Estado «Pendiente» van aparte, como «pendientes de confirmar pago»). Y la solapa Tareas: el orden, el globo, el ✓, sin montos, el To Do sin conectar, con error y con datos viejos, y que Hoy ya no tenga la tarjeta Pendientes. |
 | `local/probar-plata.js` | La lógica de plata: señas, precio del curso, montos raros, comprobantes repetidos, columna de verificación, y los totales de arriba ("Falta cobrar", lugares libres, pendientes), que suman solo lo que viene. |
 | `local/probar-xss.js` | Datos hostiles del Tally público: el escape al incrustar, y que al pintarlos no quede ninguna etiqueta ni ningún manejador vivo — incluidos los enlaces de contacto, que es donde el dato entra dentro de un `href`, la gente de adentro de cada tarjeta de Cupos y las gift cards. |
 | `local/probar-privacidad.js` | Cruza los nombres, mails y celulares reales del fixture contra todo lo que está en el repo (que es público) y contra la página publicada en `gh-pages`. |
-| `local/probar-arranque.js` | Qué ve Leo cuando algo falla al abrir la app, en la puerta del PIN y al tocar Actualizar: que un error del servidor no borre el PIN ni se disfrace de "Sin conexión", que el PIN rechazado borre todo, el límite de espera, el cartel de datos viejos y el aviso de versiones distintas en las cinco solapas. |
+| `local/probar-arranque.js` | Qué ve Leo cuando algo falla al abrir la app, en la puerta del PIN y al tocar Actualizar: que un error del servidor no borre el PIN ni se disfrace de "Sin conexión", que el PIN rechazado borre todo, el límite de espera, el cartel de datos viejos y el aviso de versiones distintas en las cinco solapas. Y el flujo del ✓ de Tareas con relojes a mano: que no se mande nada hasta los 6 segundos, que Deshacer antes no mande nada, que Deshacer con el pedido en camino mande «reabrir» y que, si falla, el renglón vuelva. |
 | `local/probar-publicacion.js` | Que `web/index.html` sea exactamente lo que sale de `Index.html`, que la URL del servidor esté escrita en un solo lugar, que `desplegar.sh` publique la página después del servidor, y `local/publicar-pagina.sh` de punta a punta contra un `gh-pages` de mentira (sin red), incluido que no publique si `verificar.sh` no pasa. |
 | `local/probar-documentacion.js` | Que este documento no vuelva a decir cosas que dejaron de ser ciertas: la receta de Netlify, la copia "que funciona igual", el PIN "nunca en claro", cuántas suites hay. |
 
@@ -447,8 +489,8 @@ que copiaste de WhatsApp.
 
 ## La plata no se ve en la portada
 
-Un recordatorio escrito con monto («debe la 3 ($4.800)») sale en Pendientes de Inicio sin el
-monto (17/11); el monto se ve en Alertas, al abrirlo.
+Un recordatorio escrito con monto («debe la 3 ($4.800)») sale en Tareas sin el
+monto (17/11, y desde el 2/12 en Tareas y no en la portada); el monto se ve en Alertas, al abrirlo.
 
 Lo primero que aparece al abrir la app es **Hoy**: la agenda del día, pendientes, avisos y próximas fechas.
 Ningún monto: ni ahí, ni en las tarjetas de cada edición de Cupos. La tira de arriba con
