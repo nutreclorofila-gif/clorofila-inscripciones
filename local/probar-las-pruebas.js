@@ -748,7 +748,7 @@ const MUTACIONES = [
   ['la agenda de Hoy no suma las tareas del To Do que vencen hoy', INDEX,
    "    todoDeHoy().forEach(function (t) {", "    [].forEach(function (t) {"],
   ['el globo de Tareas no cuenta las del To Do', INDEX,
-   "return (r ? r.length : 0) + (t && t.tareas ? t.tareas.length : 0);", "return (r ? r.length : 0);"],
+   "return (r ? r.length : 0) + (t && t.tareas ? t.tareas.filter(esDelToDoParaAhora).length : 0);", "return (r ? r.length : 0);"],
   ['un ✓ de otro día se manda con la fila equivocada', INDEX,
    "{ tipo: 'recordatorio', fila: rec.fila, clave: rec.clave }, d.titulo);", "{ tipo: 'recordatorio', fila: Number(d.fila) + 1, clave: rec.clave }, d.titulo);"]
 ];
