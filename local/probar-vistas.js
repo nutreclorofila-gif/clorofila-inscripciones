@@ -1259,7 +1259,19 @@ console.log('\n--- Tareas: recordatorios de la planilla y To Do ---');
     (vt.match(/class="tilde"/g) || []).length === 7 && /data-tipo="todo" data-id="idnormal00001"/.test(vt) && /class="imp">importante</.test(vt), '');
   const juntas = cargarUI(conTareas(recs, { tareas }));
   juntas.pintarSolapas();
-  chequear('el globo suma los dos grupos', /Tareas<span class="globo">16<\/span>/.test(juntas.verEscrito('solapas')), juntas.verEscrito('solapas'));
+  chequear('el globo suma los recordatorios y lo del To Do para hoy (importantes, vencidas y de hoy)', /Tareas<span class="globo">14<\/span>/.test(juntas.verEscrito('solapas')), juntas.verEscrito('solapas'));
+  chequear('lo del To Do para más adelante o sin fecha va plegado aparte, con su cuenta y su ✓',
+    (() => { const i = pos(vt, '<details id="todoResto"'); if (i === -1) return false;
+             const pleg = vt.slice(i, vt.indexOf('</details>', i));
+             return /Más adelante y sin fecha \(2\)/.test(pleg) && /Futura de prueba/.test(pleg) && /Normal sin fecha de prueba/.test(pleg) &&
+                    !/Vence hoy de prueba|Vencida hace|Importante/.test(pleg) && (pleg.match(/class="tilde"/g) || []).length === 2 &&
+                    !/<details id="todoResto" open/.test(vt) && /Tu To Do \(5 para hoy\)/.test(vt); })(), vt.replace(/<[^>]+>/g, ' '));
+  chequear('«Más adelante» queda abierto si Leo lo abrió, aunque el panel se repinte al tocar ✓',
+    /if \(ev\.target && ev\.target\.id === 'todoResto'\) TODO_RESTO_ABIERTO = ev\.target\.open;/.test(fuente) &&
+    /\(TODO_RESTO_ABIERTO \? ' open' : ''\)/.test(fuente), '');
+  const soloFuturas = cargarUI(conTareas([], { tareas: [td('idfuturo00002', 'Solo futura de prueba', diaMas(4))] })).vistaTareas();
+  chequear('si en el To Do no hay nada para hoy, lo dice, y lo demás queda plegado',
+    /Nada para hoy en el To Do/.test(soloFuturas) && /Más adelante y sin fecha \(1\)/.test(soloFuturas), soloFuturas.replace(/<[^>]+>/g, ' '));
 
   // --- sin montos, escapado, sin la clave en pantalla ---
   const cuotas = cargarUI(conTareas([rec(2, 'Cobrar a Mengana Prueba la cuota ($4.800) y US$ 20', diaMas(0))],
@@ -1294,8 +1306,8 @@ console.log('\n--- Tareas: recordatorios de la planilla y To Do ---');
   const hoyH = hoyUi.vistaInicio();
   chequear('Hoy no trae la tarjeta «Pendientes» ni los títulos de las tareas',
     !/class="pend/.test(hoyH) && !/>Pendientes</.test(hoyH) && !/Atrasado viejo de prueba/.test(hoyH) && !/Normal sin fecha de prueba/.test(hoyH), '');
-  chequear('Hoy trae «16 tareas pendientes ›» bajo la agenda, y lleva a Tareas',
-    /<button class="ir-tareas" type="button" data-ir="tareas"><span>16 tareas pendientes<\/span><span>›<\/span><\/button>/.test(hoyH) &&
+  chequear('Hoy trae «14 tareas pendientes ›» bajo la agenda, y lleva a Tareas',
+    /<button class="ir-tareas" type="button" data-ir="tareas"><span>14 tareas pendientes<\/span><span>›<\/span><\/button>/.test(hoyH) &&
     pos(hoyH, 'class="agenda"') < pos(hoyH, 'ir-tareas') && pos(hoyH, 'ir-tareas') < pos(hoyH, 'Próximas fechas'), hoyH.slice(0, 300));
   chequear('con una sola tarea dice «1 tarea pendiente» y sin tareas no hay renglón',
     /1 tarea pendiente</.test(cargarUI(conTareas([rec(2, 'Una sola de prueba', diaMas(1))], { tareas: [] })).vistaInicio()) &&
