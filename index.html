@@ -1728,9 +1728,15 @@
       return !TAREAS_EN_CURSO[claveDeTarea({ tipo: 'todo', id: t.id })];
     })) };
   }
+  /** Del To Do, lo que va a la vista: importantes, vencidas y las que vencen hoy. */
+  function esDelToDoParaAhora(t) {
+    var f = diaDeTexto(t.vence);
+    return t.importance === 'high' || (!!f && f.getTime() <= hoyAMedianoche().getTime());
+  }
+  /** El resto (más adelante y sin fecha) se cuenta aparte y va plegado: son muchas. */
   function cantidadDeTareas() {
     var r = recordatoriosVisibles(), t = todoVisible();
-    return (r ? r.length : 0) + (t && t.tareas ? t.tareas.length : 0);
+    return (r ? r.length : 0) + (t && t.tareas ? t.tareas.filter(esDelToDoParaAhora).length : 0);
   }
   function hayTareasAtrasadas() {
     var hoy = hoyAMedianoche().getTime(), r = recordatoriosVisibles(), t = todoVisible();
@@ -1772,20 +1778,34 @@
       ' data-titulo="' + esc(titulo) + '" aria-label="Marcar como hecho: ' + esc(titulo) + '">✓</button></div>';
   }
 
+  // Si Leo abrió «Más adelante», queda abierto aunque el panel se repinte (al tocar ✓).
+  var TODO_RESTO_ABIERTO = false;
+  document.addEventListener('toggle', function (ev) {
+    if (ev.target && ev.target.id === 'todoResto') TODO_RESTO_ABIERTO = ev.target.open;
+  }, true);
+
   function vistaTareas() {
     var html = '';
     var td = todoVisible();
-    html += '<div class="seccion">Tu To Do' + (td && td.tareas ? ' (' + td.tareas.length + ')' : '') + '</div>';
+    html += '<div class="seccion">Tu To Do' + (td && td.tareas ? ' (' + td.tareas.filter(esDelToDoParaAhora).length + ' para hoy)' : '') + '</div>';
     if (!td) {
       html += '<div class="tarea-nada">Tocá Actualizar para ver tu To Do.</div>';
     } else if (td.noConectado) {
       html += '<div class="tarea-nada">El To Do todavía no está conectado</div>';
     } else {
       if (td.error) html += '<div class="tarea-mal">' + esc(td.error) + '</div>';
-      html += td.tareas.map(function (t) {
+      var fila = function (t) {
         return filaDeTarea({ tipo: 'todo', id: t.id, titulo: t.titulo, dia: t.vence, hora: '', importante: t.importance === 'high' });
-      }).join('');
+      };
+      var ahora = td.tareas.filter(esDelToDoParaAhora);
+      var resto = td.tareas.filter(function (t) { return !esDelToDoParaAhora(t); });
+      html += ahora.map(fila).join('');
       if (!td.tareas.length && !td.error) html += '<div class="tarea-nada">No hay nada pendiente en el To Do.</div>';
+      else if (!ahora.length && !td.error) html += '<div class="tarea-nada">Nada para hoy en el To Do.</div>';
+      if (resto.length) {
+        html += '<details id="todoResto"' + (TODO_RESTO_ABIERTO ? ' open' : '') + '><summary>Más adelante y sin fecha (' +
+          resto.length + ')</summary>' + resto.map(fila).join('') + '</details>';
+      }
     }
     var rs = recordatoriosVisibles();
     html += '<div class="seccion">Recordatorios de la planilla' + (rs ? ' (' + rs.length + ')' : '') + '</div>';
