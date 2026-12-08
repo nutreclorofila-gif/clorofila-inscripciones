@@ -172,6 +172,7 @@
   .tarea { display: flex; align-items: center; gap: 10px; background: var(--papel); border: 1px solid var(--linea);
            border-radius: 12px; padding: 4px 6px 4px 12px; margin-bottom: 6px; min-height: 56px; }
   .tarea-t { flex: 1; min-width: 0; font-size: 15px; overflow-wrap: anywhere; }
+  .tarea-tt { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .tarea-d { display: block; font-size: 12px; color: var(--tenue); margin-top: 1px; }
   .tarea-d.ya { color: var(--rojo); font-weight: 600; }
   .tarea-d .imp { color: var(--ambar); font-weight: 600; }
@@ -1726,7 +1727,17 @@
     if (td.conectado === false) return { noConectado: true };
     return { error: td.error || '', tareas: ordenarToDo((Array.isArray(td.tareas) ? td.tareas : []).filter(function (t) {
       return !TAREAS_EN_CURSO[claveDeTarea({ tipo: 'todo', id: t.id })];
+    }).map(function (t) {
+      return Object.assign({}, t, { titulo: tituloDeToDo(t.titulo) });
     })) };
+  }
+  /**
+   * La secretaria ordena el To Do con un prefijo («5 MÁS ADELANTE · …», «1 GRUPOS · …»).
+   * En el teléfono ocupa medio renglón y no le dice nada nuevo a Leo: se saca al mostrar.
+   */
+  function tituloDeToDo(t) {
+    var limpio = String(t || '').replace(/^\s*\d+\s+[A-ZÁÉÍÓÚÑÜ][A-ZÁÉÍÓÚÑÜ ]*\s*·\s*/, '');
+    return limpio || String(t || '');
   }
   /** Del To Do, lo que va a la vista: importantes, vencidas y las que vencen hoy. */
   function esDelToDoParaAhora(t) {
@@ -1771,11 +1782,22 @@
     var partes = [];
     if (cuando.texto) partes.push(esc(cuando.texto));
     if (x.importante) partes.push('<span class="imp">importante</span>');
-    return '<div class="tarea"><div class="tarea-t">' + esc(titulo) +
+    return '<div class="tarea"><div class="tarea-t"><span class="tarea-tt">' + esc(titulo) + '</span>' +
       (partes.length ? '<span class="tarea-d' + (cuando.ya ? ' ya' : '') + '">' + partes.join(' · ') + '</span>' : '') + '</div>' +
       '<button class="tilde" type="button" data-hecho="1" data-tipo="' + (esToDo ? 'todo' : 'recordatorio') + '"' +
       (esToDo ? ' data-id="' + esc(x.id) + '"' : ' data-fila="' + esc(x.fila) + '"') +
       ' data-titulo="' + esc(titulo) + '" aria-label="Marcar como hecho: ' + esc(titulo) + '">✓</button></div>';
+  }
+
+  /** «5 para hoy · 18 atrasadas»: separadas, para que las viejas no parezcan del día. */
+  function cuentaDelToDo(tareas) {
+    var hoy = hoyAMedianoche().getTime(), atrasadas = 0, ahora = 0;
+    tareas.forEach(function (t) {
+      if (!esDelToDoParaAhora(t)) return;
+      var f = diaDeTexto(t.vence);
+      if (f && f.getTime() < hoy) atrasadas++; else ahora++;
+    });
+    return ahora + ' para hoy' + (atrasadas ? ' · ' + atrasadas + (atrasadas === 1 ? ' atrasada' : ' atrasadas') : '');
   }
 
   // Si Leo abrió «Más adelante», queda abierto aunque el panel se repinte (al tocar ✓).
@@ -1787,7 +1809,7 @@
   function vistaTareas() {
     var html = '';
     var td = todoVisible();
-    html += '<div class="seccion">Tu To Do' + (td && td.tareas ? ' (' + td.tareas.filter(esDelToDoParaAhora).length + ' para hoy)' : '') + '</div>';
+    html += '<div class="seccion">Tu To Do' + (td && td.tareas ? ' (' + cuentaDelToDo(td.tareas) + ')' : '') + '</div>';
     if (!td) {
       html += '<div class="tarea-nada">Tocá Actualizar para ver tu To Do.</div>';
     } else if (td.noConectado) {

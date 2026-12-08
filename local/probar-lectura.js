@@ -374,6 +374,11 @@ console.log('\n--- La fecha de inscripción que llega al teléfono ---');
   const p0 = alTelefono.ediciones[0].personas[0];
   chequear('al teléfono llega el día y no el texto de la columna',
     p0.anotadoEl === '16/09/2026' && !('fecha' in p0), JSON.stringify(p0));
+  const conGrupo = JSON.parse(JSON.stringify(est));
+  conGrupo.eventos = [{ grupo: 'Grupo de prueba', ultimoContacto: 'historial largo de prueba', proximoPaso: 'llamar' }];
+  const ev0 = api.paraElTelefono(conGrupo).eventos[0];
+  chequear('el historial de contactos de los grupos no viaja al teléfono (la página no lo usa y pesaba un tercio)',
+    !('ultimoContacto' in ev0) && ev0.proximoPaso === 'llamar' && ev0.grupo === 'Grupo de prueba', JSON.stringify(ev0));
 }
 
 console.log('\n--- El Panel llega al tope de filas que se leen ---');

@@ -1061,7 +1061,10 @@ var NO_VAN_AL_TELEFONO = {
                 // Ya viaja armada en su alerta; la página no la lee de la persona.
                 'restriccion'],
   giftCard:    ['email', 'usadaPor'],
-  fueraDeCupo: ['email', 'montoTexto', 'monto']
+  fueraDeCupo: ['email', 'montoTexto', 'monto'],
+  // El historial de contactos de cada grupo: la página no lo muestra y era casi
+  // un tercio de lo que bajaba el teléfono en cada carga (medido 8/12: 116 KB).
+  evento:      ['ultimoContacto']
 };
 
 function paraElTelefono(estado) {
@@ -1092,6 +1095,7 @@ function paraElTelefono(estado) {
       if (e[k]) e[k] = taparMails(taparNumeros(e[k]));
     });
   });
+  sacar(copia.eventos, NO_VAN_AL_TELEFONO.evento);
   // «Hoy en el estudio» sale de textos escritos a mano (nombre, edición, el Qué
   // del recordatorio): se tapan mails y números largos, igual que en Eventos.
   var tapar = function (t) { return taparMails(taparNumeros(t)); };

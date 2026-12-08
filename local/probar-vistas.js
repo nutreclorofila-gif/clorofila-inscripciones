@@ -1265,10 +1265,17 @@ console.log('\n--- Tareas: recordatorios de la planilla y To Do ---');
              const pleg = vt.slice(i, vt.indexOf('</details>', i));
              return /Más adelante y sin fecha \(2\)/.test(pleg) && /Futura de prueba/.test(pleg) && /Normal sin fecha de prueba/.test(pleg) &&
                     !/Vence hoy de prueba|Vencida hace|Importante/.test(pleg) && (pleg.match(/class="tilde"/g) || []).length === 2 &&
-                    !/<details id="todoResto" open/.test(vt) && /Tu To Do \(5 para hoy\)/.test(vt); })(), vt.replace(/<[^>]+>/g, ' '));
+                    !/<details id="todoResto" open/.test(vt) && /Tu To Do \(3 para hoy · 2 atrasadas\)/.test(vt); })(), vt.replace(/<[^>]+>/g, ' '));
   chequear('«Más adelante» queda abierto si Leo lo abrió, aunque el panel se repinte al tocar ✓',
     /if \(ev\.target && ev\.target\.id === 'todoResto'\) TODO_RESTO_ABIERTO = ev\.target\.open;/.test(fuente) &&
     /\(TODO_RESTO_ABIERTO \? ' open' : ''\)/.test(fuente), '');
+  const conPrefijo = cargarUI(conTareas([], { tareas: [td('idprefijo0001', '5 MÁS ADELANTE · Revisar la ficha de prueba', diaMas(0)),
+    td('idprefijo0002', '1 GRUPOS · Llamar a un grupo de prueba', diaMas(0)), td('idprefijo0003', '2026 es el año de prueba', diaMas(0))] })).vistaTareas();
+  chequear('el To Do se muestra sin el prefijo de orden de la secretaria («5 MÁS ADELANTE · …»), y no toca otros números',
+    />Revisar la ficha de prueba</.test(conPrefijo) && />Llamar a un grupo de prueba</.test(conPrefijo) && />2026 es el año de prueba</.test(conPrefijo) &&
+    !/MÁS ADELANTE ·|GRUPOS ·/.test(conPrefijo) && /Tu To Do \(3 para hoy\)/.test(conPrefijo), conPrefijo.replace(/<[^>]+>/g, ' '));
+  chequear('un título largo se corta a tres renglones en pantalla',
+    /\.tarea-tt \{[^}]*-webkit-line-clamp: 3/.test(fuente) && /<span class="tarea-tt">/.test(conPrefijo), '');
   const soloFuturas = cargarUI(conTareas([], { tareas: [td('idfuturo00002', 'Solo futura de prueba', diaMas(4))] })).vistaTareas();
   chequear('si en el To Do no hay nada para hoy, lo dice, y lo demás queda plegado',
     /Nada para hoy en el To Do/.test(soloFuturas) && /Más adelante y sin fecha \(1\)/.test(soloFuturas), soloFuturas.replace(/<[^>]+>/g, ' '));
