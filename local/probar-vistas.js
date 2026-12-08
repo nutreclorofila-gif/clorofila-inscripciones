@@ -1128,6 +1128,13 @@ console.log('\n--- Hoy: la agenda del día ---');
     orden.every(i => i !== -1) && orden.every((x, i) => i === 0 || orden[i - 1] < x), JSON.stringify(orden));
   chequear('los eventos de todo el día dicen «Todo el día» y los otros su hora de inicio y de fin',
     (lleno.match(/Todo el día/g) || []).length === 2 && /19:00<small>21:30<\/small>/.test(lleno), '');
+  const repetida = inicio({ eventos: [ev('Mengana paga el curso', false, '10:30')] },
+    { visitas: [{ nombre: 'Mengána Prueba', hora: '10:30', edicion: 'Taller de prueba' }, { nombre: 'Zutana Test', hora: '10:30', edicion: '' },
+                { nombre: 'Perengana Test', hora: '11:00', edicion: '' }],
+      recordatoriosHoy: [{ que: 'Cobrarle a Perengana', hora: '12:00' }] });
+  chequear('una visita que Leo ya anotó en el calendario a la misma hora no se repite como «Viene …»; las otras sí',
+    /Mengana paga el curso/.test(repetida) && !/Viene Mengána/.test(repetida) && /Viene Zutana Test/.test(repetida) &&
+    /Viene Perengana Test/.test(repetida) && /Cobrarle a Perengana/.test(repetida), repetida.replace(/<[^>]+>/g, ' '));
   chequear('un evento sin título (vacío o solo espacios) no aparece, aunque el servidor lo mande',
     filas(lleno) === 8 && !/08:00/.test(lleno), 'filas: ' + filas(lleno));
 
@@ -1276,6 +1283,29 @@ console.log('\n--- Tareas: recordatorios de la planilla y To Do ---');
     !/MÁS ADELANTE ·|GRUPOS ·/.test(conPrefijo) && /Tu To Do \(3 para hoy\)/.test(conPrefijo), conPrefijo.replace(/<[^>]+>/g, ' '));
   chequear('un título largo se corta a tres renglones en pantalla',
     /\.tarea-tt \{[^}]*-webkit-line-clamp: 3/.test(fuente) && /<span class="tarea-tt">/.test(conPrefijo), '');
+  const conGente = Object.assign(JSON.parse(JSON.stringify(base0)), { ediciones: [
+    { id: 'ev1', titulo: 'Taller', subtitulo: 'que viene', edicion: 'Taller que viene', vigente: true,
+      personas: [{ nombre: 'Ana Prueba', hoja: 'H', fila: 2, estadoPago: 'completo' }] },
+    { id: 'ev2', titulo: 'Taller', subtitulo: 'pasado', edicion: 'Taller pasado', vigente: false,
+      personas: [{ nombre: 'Beto Prueba', hoja: 'H', fila: 3, estadoPago: 'completo' }, { nombre: 'Ceci Prueba', hoja: 'H', fila: 4, estadoPago: 'completo' }] }] });
+  const uiGente = cargarUI(conGente);
+  const genteSin = uiGente.vistaGente(''), genteBusca = uiGente.vistaGente('beto');
+  chequear('en Gente, sin buscar, arriba la gente de fechas que vienen y las pasadas plegadas con su cuenta',
+    pos(genteSin, 'Ana Prueba') !== -1 && pos(genteSin, 'Ana Prueba') < pos(genteSin, '<details id="gentePasada"') &&
+    /De fechas que ya pasaron \(2\)<\/summary>[\s\S]*Beto Prueba[\s\S]*Ceci Prueba[\s\S]*<\/details>/.test(genteSin) && /3 de 3/.test(genteSin) &&
+    !/<details id="gentePasada" open/.test(genteSin), genteSin.replace(/<[^>]+>/g, ' '));
+  chequear('al buscar en Gente aparecen también las de fechas pasadas, sin plegar',
+    /Beto Prueba/.test(genteBusca) && !/gentePasada/.test(genteBusca) && /1 de 3/.test(genteBusca), genteBusca.replace(/<[^>]+>/g, ' '));
+  chequear('«De fechas que ya pasaron» y «Para hacer» quedan abiertos si Leo los abrió',
+    /if \(ev\.target && ev\.target\.id === 'gentePasada'\) GENTE_PASADA_ABIERTA = ev\.target\.open;/.test(fuente) &&
+    /\(GENTE_PASADA_ABIERTA \? ' open' : ''\)/.test(fuente) &&
+    /if \(ev\.target && ev\.target\.id === 'alertasParaHacer'\) ALERTAS_PARA_HACER_ABIERTO = ev\.target\.open;/.test(fuente), '');
+  const conAlerta = Object.assign(JSON.parse(JSON.stringify(base0)), { alertas: [
+    { tipo: 'recordatorio', nivel: 'alta', texto: 'Llamar a alguien de prueba — HOY', detalle: 'detalle de prueba', clave: 'llamar de prueba' }] });
+  const alertasV = cargarUI(conAlerta).vistaAlertas();
+  chequear('en Alertas los recordatorios van plegados, con acceso a Tareas, donde se tachan',
+    /<details class="para-hacer" id="alertasParaHacer"><summary>Para hacer \(1\) · se tachan en Tareas<\/summary><button class="ver-cupos" type="button" data-ir="tareas">Ir a Tareas ›<\/button>/.test(alertasV) &&
+    /Llamar a alguien de prueba/.test(alertasV), alertasV.slice(0, 400));
   const soloFuturas = cargarUI(conTareas([], { tareas: [td('idfuturo00002', 'Solo futura de prueba', diaMas(4))] })).vistaTareas();
   chequear('si en el To Do no hay nada para hoy, lo dice, y lo demás queda plegado',
     /Nada para hoy en el To Do/.test(soloFuturas) && /Más adelante y sin fecha \(1\)/.test(soloFuturas), soloFuturas.replace(/<[^>]+>/g, ' '));
