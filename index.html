@@ -1020,6 +1020,14 @@
     return 'Hoy, ' + DIAS_LARGOS[d.getDay()] + ' ' + d.getDate() + ' de ' + MESES_LARGOS[d.getMonth()];
   }
 
+  /** ¿El texto nombra a esa persona? Por el primer nombre, sin tildes ni mayúsculas. */
+  function mencionaA(texto, nombre) {
+    var plano = function (x) { return String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); };
+    var primero = plano(nombre).trim().split(/\s+/)[0] || '';
+    if (primero.length < 3) return false;
+    return (' ' + plano(texto).replace(/[^a-z0-9ñ]+/g, ' ') + ' ').indexOf(' ' + primero + ' ') !== -1;
+  }
+
   /** Minutos desde la medianoche de «19:00», «9.30 h» o «19h»; null si no es una hora. */
   function minutosDeHora(t) {
     var m = String(t || '').trim().match(/^(\d{1,2})(?:[:.h](\d{2}))?\s*(?:h|hs)?$/i);
@@ -1045,8 +1053,15 @@
       items.push({ todoElDia: !!e.todoElDia, min: e.todoElDia ? null : minutosDeHora(e.hora),
                    hora: e.todoElDia ? '' : (e.hora || ''), fin: e.todoElDia ? '' : (e.horaFin || ''), t: titulo });
     });
+    // Si Leo ya la anotó en el calendario o en un recordatorio («X paga el curso»,
+    // misma hora), la visita no se repite abajo como «Viene X» (8/12: salía dos veces).
+    var yaAnotados = items.concat((est.recordatoriosHoy || []).map(function (r) {
+      return { min: minutosDeHora(r.hora), t: r.que || '' };
+    }));
     (est.visitas || []).forEach(function (v) {
-      items.push({ todoElDia: false, min: minutosDeHora(v.hora), hora: v.hora || '', fin: '',
+      var min = minutosDeHora(v.hora);
+      if (min !== null && yaAnotados.some(function (x) { return x.min === min && mencionaA(x.t, v.nombre); })) return;
+      items.push({ todoElDia: false, min: min, hora: v.hora || '', fin: '',
                    t: 'Viene ' + (v.nombre || 'alguien') + (v.edicion ? ' · ' + v.edicion : '') });
     });
     (est.recordatoriosHoy || []).forEach(function (r) {
@@ -1593,8 +1608,7 @@
         x.p.celular, q);
     }) : todas;
 
-    return '<div class="seccion">' + lista.length + ' de ' + todas.length + '</div>' +
-      (lista.length ? lista.map(function (x) {
+    var fila = function (x) {
         var etiqueta = ETIQUETAS[x.p.estadoPago] + (x.p.estadoPago === 'parcial' ? ' ' + plata(x.p.saldo) : '');
         // Acá se busca a quien escribió por WhatsApp: de acá mismo se le
         // contesta. No se usa persona(), que sumaría monto y medio de pago.
@@ -1605,7 +1619,20 @@
             (x.e.vigente ? '' : ' · ya pasó')) + '</div></div>' +
           '<span class="chip ' + x.p.estadoPago + '">' + esc(etiqueta) + '</span></div>' +
           (CONTACTOS[quien] ? contacto(x.p) : '');
-      }).join('') : '<div class="vacio">No hay nadie con eso.</div>');
+    };
+    var html = '<div class="seccion">' + lista.length + ' de ' + todas.length + '</div>';
+    if (!lista.length) return html + '<div class="vacio">No hay nadie con eso.</div>';
+    // Sin buscar, arriba solo la gente de fechas que vienen; las que ya pasaron
+    // (eran 210 personas en una sola lista, 8/12) quedan plegadas. Al buscar, todo.
+    if (q) return html + lista.map(fila).join('');
+    var vienen = lista.filter(function (x) { return x.e.vigente; });
+    var pasadas = lista.filter(function (x) { return !x.e.vigente; });
+    html += vienen.length ? vienen.map(fila).join('') : '<div class="vacio">No hay nadie anotado en fechas que vienen.</div>';
+    if (pasadas.length) {
+      html += '<details id="gentePasada"' + (GENTE_PASADA_ABIERTA ? ' open' : '') + '><summary>De fechas que ya pasaron (' +
+        pasadas.length + ')</summary>' + pasadas.map(fila).join('') + '</details>';
+    }
+    return html;
   }
 
   /* ---------- recordatorios y pagos en persona ---------- */
@@ -1801,9 +1828,11 @@
   }
 
   // Si Leo abrió «Más adelante», queda abierto aunque el panel se repinte (al tocar ✓).
-  var TODO_RESTO_ABIERTO = false;
+  var TODO_RESTO_ABIERTO = false, GENTE_PASADA_ABIERTA = false, ALERTAS_PARA_HACER_ABIERTO = false;
   document.addEventListener('toggle', function (ev) {
     if (ev.target && ev.target.id === 'todoResto') TODO_RESTO_ABIERTO = ev.target.open;
+    if (ev.target && ev.target.id === 'gentePasada') GENTE_PASADA_ABIERTA = ev.target.open;
+    if (ev.target && ev.target.id === 'alertasParaHacer') ALERTAS_PARA_HACER_ABIERTO = ev.target.open;
   }, true);
 
   function vistaTareas() {
@@ -1993,9 +2022,15 @@
     if (visitas.length) html += '<div class="seccion">Vienen a pagar al estudio (' + visitas.length + ')</div>' + visitas.map(plegable).join('');
     var recs = DATOS.alertas.filter(esRecordatorio);
     if (recs.length) {
-      html += '<div class="seccion">Para hacer (' + recs.length + ')</div>' + agrupar(recs).map(function (x) {
-        return '<div class="grupo-recs">' + x.nombre + '</div>' + x.items.map(plegable).join('');
-      }).join('');
+      // Los mismos recordatorios están en Tareas, donde se tachan: acá van plegados
+      // (para leer el detalle o responder) y no ocupan la pantalla dos veces.
+      var respondiendoAca = recs.some(function (a) { return a.clave && (a.clave === RESPONDIENDO || a.clave === LISTA_RESP); });
+      html += '<details class="para-hacer"' + (respondiendoAca || ALERTAS_PARA_HACER_ABIERTO ? ' open' : '') + ' id="alertasParaHacer">' +
+        '<summary>Para hacer (' + recs.length + ') · se tachan en Tareas</summary>' +
+        '<button class="ver-cupos" type="button" data-ir="tareas">Ir a Tareas ›</button>' +
+        agrupar(recs).map(function (x) {
+          return '<div class="grupo-recs">' + x.nombre + '</div>' + x.items.map(plegable).join('');
+        }).join('') + '</details>';
     }
     var resp = DATOS.alertas.filter(esRespondido);
     if (resp.length) html += '<div class="seccion">Ya respondiste: lo hace Claude (' + resp.length + ')</div>' + resp.map(plegable).join('');
