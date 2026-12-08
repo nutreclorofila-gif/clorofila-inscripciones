@@ -1291,6 +1291,10 @@ console.log('\n--- Tareas: recordatorios de la planilla y To Do ---');
   chequear('el To Do se muestra sin el prefijo de orden de la secretaria («5 MÁS ADELANTE · …»), y no toca otros números',
     />Revisar la ficha de prueba</.test(conPrefijo) && />Llamar a un grupo de prueba</.test(conPrefijo) && />2026 es el año de prueba</.test(conPrefijo) &&
     !/MÁS ADELANTE ·|GRUPOS ·/.test(conPrefijo) && />Hoy \(3\)</.test(conPrefijo) && !/Atrasadas|Importantes/.test(conPrefijo), conPrefijo.replace(/<[^>]+>/g, ' '));
+  const hoyMezcla = cargarUI(conTareas([], { tareas: [td('idhoynorm0001', 'De hoy normal de prueba', diaMas(0)),
+    td('idhoyimp00001', 'De hoy importante de prueba', diaMas(0), 'high')] })).vistaTareas();
+  chequear('dentro de «Hoy», lo importante va primero',
+    enOrden(hoyMezcla, ['>Hoy (2)<', 'De hoy importante de prueba', 'De hoy normal de prueba']), hoyMezcla.replace(/<[^>]+>/g, ' '));
   chequear('un título largo se corta a tres renglones en pantalla',
     /\.tarea-tt \{[^}]*-webkit-line-clamp: 3/.test(fuente) && /<span class="tarea-tt">/.test(conPrefijo), '');
   const conGente = Object.assign(JSON.parse(JSON.stringify(base0)), { ediciones: [
