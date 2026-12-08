@@ -1292,6 +1292,7 @@ console.log('\n--- Tareas: recordatorios de la planilla y To Do ---');
   const genteSin = uiGente.vistaGente(''), genteBusca = uiGente.vistaGente('beto');
   chequear('en Gente, sin buscar, arriba la gente de fechas que vienen y las pasadas plegadas con su cuenta',
     pos(genteSin, 'Ana Prueba') !== -1 && pos(genteSin, 'Ana Prueba') < pos(genteSin, '<details id="gentePasada"') &&
+    pos(genteSin, 'Beto Prueba') > pos(genteSin, '<details id="gentePasada"') && (genteSin.match(/Beto Prueba/g) || []).length === 1 &&
     /De fechas que ya pasaron \(2\)<\/summary>[\s\S]*Beto Prueba[\s\S]*Ceci Prueba[\s\S]*<\/details>/.test(genteSin) && /3 de 3/.test(genteSin) &&
     !/<details id="gentePasada" open/.test(genteSin), genteSin.replace(/<[^>]+>/g, ' '));
   chequear('al buscar en Gente aparecen también las de fechas pasadas, sin plegar',
