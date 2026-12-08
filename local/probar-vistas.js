@@ -848,7 +848,9 @@ console.log('\n--- Solapa Grupos (Eventos y empresas) ---');
 // Las piezas se prueban sueltas; esto comprueba que estén enchufadas.
 console.log('\n--- Que las piezas estén conectadas ---');
 const fuente = fs.readFileSync(path.join(base, 'apps-script', 'Index.html'), 'utf8');
-[['el aviso de novedades se pinta en Inicio', /SOLAPA === 'inicio'\)\s*p\.innerHTML = viejo \+ avisoDeNovedades\(\)/],
+[['el aviso de novedades se pinta en Inicio, después de la agenda, lo urgente y las tareas',
+  /var html = tarjetaAgenda\(\) \+ urgentes\.map\(avisoSinPlata\)\.join\(''\) \+ renglonDeTareas\(\) \+ avisoDeNovedades\(\);/],
+ ['y Hoy no lo pinta dos veces', /SOLAPA === 'inicio'\) p\.innerHTML = viejo \+ vistaInicio\(\);/],
  ['y NO en Plata, que es donde están los montos', /SOLAPA === 'plata'\) p\.innerHTML = viejo \+ vistaPlata/],
  ['cada estado que llega del servidor pasa por recibirEstado', /recibirEstado\(/],
  ['ya no se guarda la caché por afuera de recibirEstado', /^(?![\s\S]*guardarCache\(nuevo)/]
@@ -1146,6 +1148,13 @@ console.log('\n--- Hoy: la agenda del día ---');
   chequear('con el calendario sin leer, las visitas de hoy se ven igual',
     /Viene Mengana Prueba/.test(conErrorYVisita) && /No pude leer el calendario/.test(conErrorYVisita), '');
 
+  const conSinHora = inicio({ eventos: [ev('Clase de prueba', false, '10:00', '11:00')] },
+    { visitas: [], recordatoriosHoy: [{ que: 'Llamar sin hora de prueba', hora: '' }] });
+  const soloSinHora = inicio({ eventos: [] }, { visitas: [], recordatoriosHoy: [{ que: 'Llamar sin hora de prueba', hora: '' }] });
+  chequear('lo que no tiene hora va abajo, bajo «Sin hora»; si nada tiene hora, sin rótulo',
+    pos(conSinHora, 'Clase de prueba') !== -1 && pos(conSinHora, 'Clase de prueba') < pos(conSinHora, '<div class="ag-sep">Sin hora</div>') &&
+    pos(conSinHora, '<div class="ag-sep">Sin hora</div>') < pos(conSinHora, 'Llamar sin hora de prueba') &&
+    (conSinHora.match(/ag-sep/g) || []).length === 1 && /Llamar sin hora de prueba/.test(soloSinHora) && !/ag-sep/.test(soloSinHora), conSinHora.slice(0, 500));
   const vacia = inicio({ eventos: [] }, { visitas: [], recordatoriosHoy: [] });
   chequear('sin nada para hoy dice «Nada agendado para hoy»', /Nada agendado para hoy/.test(vacia) && filas(vacia) === 0 && !/No pude leer/.test(vacia), '');
 
@@ -1257,9 +1266,10 @@ console.log('\n--- Tareas: recordatorios de la planilla y To Do ---');
   ];
   const uiT = cargarUI(conTareas([], { tareas }));
   const vt = uiT.vistaTareas();
-  chequear('el To Do va: importantes y vencidas primero (por fecha), después por vencimiento, y sin fecha al final',
-    enOrden(vt, ['Vencida hace mucho de prueba', 'Vencida hace poco de prueba', 'Importante futura de prueba', 'Importante sin fecha de prueba',
-                 'Vence hoy de prueba', 'Futura de prueba', 'Normal sin fecha de prueba']),
+  chequear('el To Do va en grupos: Hoy, Atrasadas (por fecha), Importantes; los recordatorios; y al final lo de más adelante',
+    enOrden(vt, ['>Hoy (1)<', 'Vence hoy de prueba', '>Atrasadas (2)<', 'Vencida hace mucho de prueba', 'Vencida hace poco de prueba',
+                 '>Importantes (2)<', 'Importante futura de prueba', 'Importante sin fecha de prueba', 'Recordatorios de la planilla',
+                 '<details id="todoResto"', 'Futura de prueba', 'Normal sin fecha de prueba']) && /<div class="seccion">Tu To Do<\/div>/.test(vt),
     uiT.ordenarToDo(tareas).map(t => t.titulo).join(' | '));
   chequear('«Tu To Do» va arriba de «Recordatorios de la planilla»', pos(vt, 'Tu To Do') !== -1 && pos(vt, 'Tu To Do') < pos(vt, 'Recordatorios de la planilla'), '');
   chequear('el To Do también tiene su ✓, y marca lo importante',
@@ -1270,9 +1280,9 @@ console.log('\n--- Tareas: recordatorios de la planilla y To Do ---');
   chequear('lo del To Do para más adelante o sin fecha va plegado aparte, con su cuenta y su ✓',
     (() => { const i = pos(vt, '<details id="todoResto"'); if (i === -1) return false;
              const pleg = vt.slice(i, vt.indexOf('</details>', i));
-             return /Más adelante y sin fecha \(2\)/.test(pleg) && /Futura de prueba/.test(pleg) && /Normal sin fecha de prueba/.test(pleg) &&
+             return /To Do: más adelante y sin fecha \(2\)/.test(pleg) && /Futura de prueba/.test(pleg) && /Normal sin fecha de prueba/.test(pleg) &&
                     !/Vence hoy de prueba|Vencida hace|Importante/.test(pleg) && (pleg.match(/class="tilde"/g) || []).length === 2 &&
-                    !/<details id="todoResto" open/.test(vt) && /Tu To Do \(3 para hoy · 2 atrasadas\)/.test(vt); })(), vt.replace(/<[^>]+>/g, ' '));
+                    !/<details id="todoResto" open/.test(vt); })(), vt.replace(/<[^>]+>/g, ' '));
   chequear('«Más adelante» queda abierto si Leo lo abrió, aunque el panel se repinte al tocar ✓',
     /if \(ev\.target && ev\.target\.id === 'todoResto'\) TODO_RESTO_ABIERTO = ev\.target\.open;/.test(fuente) &&
     /\(TODO_RESTO_ABIERTO \? ' open' : ''\)/.test(fuente), '');
@@ -1280,7 +1290,7 @@ console.log('\n--- Tareas: recordatorios de la planilla y To Do ---');
     td('idprefijo0002', '1 GRUPOS · Llamar a un grupo de prueba', diaMas(0)), td('idprefijo0003', '2026 es el año de prueba', diaMas(0))] })).vistaTareas();
   chequear('el To Do se muestra sin el prefijo de orden de la secretaria («5 MÁS ADELANTE · …»), y no toca otros números',
     />Revisar la ficha de prueba</.test(conPrefijo) && />Llamar a un grupo de prueba</.test(conPrefijo) && />2026 es el año de prueba</.test(conPrefijo) &&
-    !/MÁS ADELANTE ·|GRUPOS ·/.test(conPrefijo) && /Tu To Do \(3 para hoy\)/.test(conPrefijo), conPrefijo.replace(/<[^>]+>/g, ' '));
+    !/MÁS ADELANTE ·|GRUPOS ·/.test(conPrefijo) && />Hoy \(3\)</.test(conPrefijo) && !/Atrasadas|Importantes/.test(conPrefijo), conPrefijo.replace(/<[^>]+>/g, ' '));
   chequear('un título largo se corta a tres renglones en pantalla',
     /\.tarea-tt \{[^}]*-webkit-line-clamp: 3/.test(fuente) && /<span class="tarea-tt">/.test(conPrefijo), '');
   const conGente = Object.assign(JSON.parse(JSON.stringify(base0)), { ediciones: [
@@ -1309,7 +1319,16 @@ console.log('\n--- Tareas: recordatorios de la planilla y To Do ---');
     /Llamar a alguien de prueba/.test(alertasV), alertasV.slice(0, 400));
   const soloFuturas = cargarUI(conTareas([], { tareas: [td('idfuturo00002', 'Solo futura de prueba', diaMas(4))] })).vistaTareas();
   chequear('si en el To Do no hay nada para hoy, lo dice, y lo demás queda plegado',
-    /Nada para hoy en el To Do/.test(soloFuturas) && /Más adelante y sin fecha \(1\)/.test(soloFuturas), soloFuturas.replace(/<[^>]+>/g, ' '));
+    /Nada para hoy en el To Do/.test(soloFuturas) && /To Do: más adelante y sin fecha \(1\)/.test(soloFuturas), soloFuturas.replace(/<[^>]+>/g, ' '));
+  // Plata: «Por edición» por fecha, no en el orden de la planilla.
+  const desordenadas = Object.assign(JSON.parse(JSON.stringify(base0)), { ediciones: [
+    { id: 'p3', titulo: 'Taller', subtitulo: 'Tercera de prueba', edicion: 'Tercera', vigente: true, inicio: '2027-03-10', anotados: 1, recaudado: 0, saldo: 0, pendientes: [], personas: [] },
+    { id: 'p0', titulo: 'Taller', subtitulo: 'Sin fecha de prueba', edicion: 'Sin fecha', vigente: true, anotados: 1, recaudado: 0, saldo: 0, pendientes: [], personas: [] },
+    { id: 'p1', titulo: 'Taller', subtitulo: 'Primera de prueba', edicion: 'Primera', cobrando: true, inicio: '2026-10-07', anotados: 1, recaudado: 0, saldo: 0, pendientes: [], personas: [] },
+    { id: 'p2', titulo: 'Taller', subtitulo: 'Segunda de prueba', edicion: 'Segunda', vigente: true, fecha: '2026-12-15', anotados: 1, recaudado: 0, saldo: 0, pendientes: [], personas: [] }] });
+  const plataOrden = cargarUI(desordenadas).vistaPlata();
+  chequear('en Plata, «Por edición» va por fecha y lo que no tiene fecha al final',
+    enOrden(plataOrden, ['Primera de prueba', 'Segunda de prueba', 'Tercera de prueba', 'Sin fecha de prueba']), plataOrden.replace(/<[^>]+>/g, ' ').slice(0, 600));
 
   // --- sin montos, escapado, sin la clave en pantalla ---
   const cuotas = cargarUI(conTareas([rec(2, 'Cobrar a Mengana Prueba la cuota ($4.800) y US$ 20', diaMas(0))],
