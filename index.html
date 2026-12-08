@@ -208,8 +208,14 @@
   .ag-hora { flex: 0 0 62px; font-size: 13px; font-weight: 600; color: var(--tenue);
              font-variant-numeric: tabular-nums; }
   .ag-hora small { display: block; font-size: 11px; font-weight: 400; }
+  /* Sin hora no se deja la columna vacía: el texto usa todo el ancho. */
+  .ag-hora:empty { display: none; }
   .ag-t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .ag-nada { color: var(--tenue); font-size: 14px; padding: 6px 0; }
+  /* Lo que no tiene hora va abajo, separado: antes se mezclaba con lo agendado. */
+  .ag-sep { font-size: 12px; color: var(--tenue); font-weight: 600; padding: 12px 0 2px; }
+  /* Dentro del To Do: Hoy, Atrasadas, Importantes. */
+  .tarea-grupo { margin: 14px 2px 6px; font-size: 13px; font-weight: 700; color: var(--texto); }
   .ag-error { color: var(--tenue); font-size: 12px; padding: 4px 0 6px; }
   /* Próximas fechas de Inicio: un renglón por fecha, se toca para abrirla en Cupos. */
   .prox { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; font: inherit;
@@ -964,7 +970,7 @@
     // y Plata, y en Gente los "Debe" y en Alertas los pagos de hasta tres días
     // atrás parecían de ahora. El de versiones distintas, por lo mismo.
     var viejo = avisoDeCache() + avisoDeVersion();
-    if (SOLAPA === 'inicio') p.innerHTML = viejo + avisoDeNovedades() + vistaInicio();
+    if (SOLAPA === 'inicio') p.innerHTML = viejo + vistaInicio();
     else if (SOLAPA === 'tareas') p.innerHTML = viejo + vistaTareas();
     else if (SOLAPA === 'cupos') p.innerHTML = viejo + vistaCupos();
     else if (SOLAPA === 'plata') p.innerHTML = viejo + vistaPlata();
@@ -1003,7 +1009,9 @@
     // y la portada era una pared roja; desde el 2/12 tienen su pantalla, Tareas, y
     // acá queda solo la cantidad.
     var urgentes = DATOS.alertas.filter(function (a) { return a.nivel === 'alta' && !esCargada(a); });
-    var html = tarjetaAgenda() + renglonDeTareas() + urgentes.map(avisoSinPlata).join('');
+    // Orden (Leo, 8/12: «ordená la app»): primero el día, después lo urgente y las
+    // tareas; quién se anotó va junto a las fechas, que es de lo que habla.
+    var html = tarjetaAgenda() + urgentes.map(avisoSinPlata).join('') + renglonDeTareas() + avisoDeNovedades();
     var prox = proximasFechas();
     html += '<div class="seccion">Próximas fechas</div>' + (prox.length
       ? prox.map(filaProxima).join('')
@@ -1077,10 +1085,15 @@
       if (a.min !== b.min) return a.min === null ? 1 : b.min === null ? -1 : a.min - b.min;
       return a.orden - b.orden;
     });
-    var cuerpo = items.map(function (x) {
+    var primeraSinHora = -1;
+    for (var k = 0; k < items.length; k++) {
+      if (!items[k].todoElDia && items[k].min === null) { primeraSinHora = k; break; }
+    }
+    var cuerpo = items.map(function (x, i) {
+      var sep = i === primeraSinHora && i > 0 ? '<div class="ag-sep">Sin hora</div>' : '';
       var h = x.todoElDia ? '<small>Todo el día</small>'
             : esc(x.hora) + (x.fin ? '<small>' + esc(x.fin) + '</small>' : '');
-      return '<div class="ag-fila"><span class="ag-hora">' + h + '</span>' +
+      return sep + '<div class="ag-fila"><span class="ag-hora">' + h + '</span>' +
              '<span class="ag-t">' + esc(sinMontos(x.t)) + '</span></div>';
     }).join('');
     // Con el calendario sin leer no se dice «nada agendado»: no se sabe.
@@ -1461,10 +1474,18 @@
     '</div></div>';
   }
 
+  /** Ediciones de la más vieja a la más nueva; las que no tienen fecha, al final. */
+  function porFecha(lista) {
+    return lista.map(function (e, i) {
+      var d = new Date(e.inicio || e.fecha);
+      return { e: e, i: i, t: isNaN(d) ? Infinity : d.getTime() };
+    }).sort(function (a, b) { return a.t - b.t || a.i - b.i; }).map(function (x) { return x.e; });
+  }
+
   function vistaPlata() {
     // También el curso que ya empezó y se sigue pagando en cuotas (cobrando):
     // cerró la inscripción, pero todavía hay plata por cobrar ahí.
-    var vigentes = DATOS.ediciones.filter(function (e) { return e.vigente || e.cobrando; });
+    var vigentes = porFecha(DATOS.ediciones.filter(function (e) { return e.vigente || e.cobrando; }));
     var r = DATOS.resumen;
     var t = DATOS.tikzet;
     var html =
@@ -1817,14 +1838,21 @@
   }
 
   /** «5 para hoy · 18 atrasadas»: separadas, para que las viejas no parezcan del día. */
-  function cuentaDelToDo(tareas) {
-    var hoy = hoyAMedianoche().getTime(), atrasadas = 0, ahora = 0;
+  /**
+   * Lo del To Do para ahora, en tres grupos (Leo, 8/12: «ordená la app»). Antes iba
+   * todo en una lista: las de hoy quedaban partidas, unas arriba y otras abajo de
+   * las atrasadas y las importantes.
+   */
+  function gruposDelToDo(tareas) {
+    var hoy = hoyAMedianoche().getTime(), g = { hoy: [], atrasadas: [], importantes: [] };
     tareas.forEach(function (t) {
       if (!esDelToDoParaAhora(t)) return;
-      var f = diaDeTexto(t.vence);
-      if (f && f.getTime() < hoy) atrasadas++; else ahora++;
+      var f = diaDeTexto(t.vence), ms = f ? f.getTime() : null;
+      if (ms === hoy) g.hoy.push(t);
+      else if (ms !== null && ms < hoy) g.atrasadas.push(t);
+      else g.importantes.push(t);
     });
-    return ahora + ' para hoy' + (atrasadas ? ' · ' + atrasadas + (atrasadas === 1 ? ' atrasada' : ' atrasadas') : '');
+    return g;
   }
 
   // Si Leo abrió «Más adelante», queda abierto aunque el panel se repinte (al tocar ✓).
@@ -1838,7 +1866,8 @@
   function vistaTareas() {
     var html = '';
     var td = todoVisible();
-    html += '<div class="seccion">Tu To Do' + (td && td.tareas ? ' (' + cuentaDelToDo(td.tareas) + ')' : '') + '</div>';
+    var resto = [];
+    html += '<div class="seccion">Tu To Do</div>';
     if (!td) {
       html += '<div class="tarea-nada">Tocá Actualizar para ver tu To Do.</div>';
     } else if (td.noConectado) {
@@ -1848,14 +1877,15 @@
       var fila = function (t) {
         return filaDeTarea({ tipo: 'todo', id: t.id, titulo: t.titulo, dia: t.vence, hora: '', importante: t.importance === 'high' });
       };
-      var ahora = td.tareas.filter(esDelToDoParaAhora);
-      var resto = td.tareas.filter(function (t) { return !esDelToDoParaAhora(t); });
-      html += ahora.map(fila).join('');
+      var g = gruposDelToDo(td.tareas);
+      resto = td.tareas.filter(function (t) { return !esDelToDoParaAhora(t); });
+      var grupo = function (titulo, lista) {
+        return lista.length ? '<div class="tarea-grupo">' + titulo + ' (' + lista.length + ')</div>' + lista.map(fila).join('') : '';
+      };
+      html += grupo('Hoy', g.hoy) + grupo('Atrasadas', g.atrasadas) + grupo('Importantes', g.importantes);
       if (!td.tareas.length && !td.error) html += '<div class="tarea-nada">No hay nada pendiente en el To Do.</div>';
-      else if (!ahora.length && !td.error) html += '<div class="tarea-nada">Nada para hoy en el To Do.</div>';
-      if (resto.length) {
-        html += '<details id="todoResto"' + (TODO_RESTO_ABIERTO ? ' open' : '') + '><summary>Más adelante y sin fecha (' +
-          resto.length + ')</summary>' + resto.map(fila).join('') + '</details>';
+      else if (!g.hoy.length && !g.atrasadas.length && !g.importantes.length && !td.error) {
+        html += '<div class="tarea-nada">Nada para hoy en el To Do.</div>';
       }
     }
     var rs = recordatoriosVisibles();
@@ -1868,6 +1898,12 @@
       html += rs.map(function (r) {
         return filaDeTarea({ tipo: 'recordatorio', fila: r.fila, clave: r.clave, titulo: r.que, dia: r.dia, hora: r.hora });
       }).join('');
+    }
+    // Lo que no es para ahora va plegado al final, después de los recordatorios:
+    // antes quedaba en el medio y los recordatorios se perdían abajo.
+    if (resto.length) {
+      html += '<details id="todoResto"' + (TODO_RESTO_ABIERTO ? ' open' : '') + '><summary>To Do: más adelante y sin fecha (' +
+        resto.length + ')</summary>' + resto.map(fila).join('') + '</details>';
     }
     return html;
   }
