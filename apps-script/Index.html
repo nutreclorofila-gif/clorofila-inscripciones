@@ -129,8 +129,10 @@
   .persona { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--linea); }
   .persona:last-child { border-bottom: none; }
   .persona .quien { min-width: 0; flex: 1; }
-  .persona .nom { font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .persona .sub { font-size: 12px; color: var(--tenue); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Hasta dos renglones (Leo, 10/12: «revisá cómo está visualmente»): en un renglón se cortaban
+     los nombres largos y, en Plata, justo lo que falta pagar. */
+  .persona .nom { font-size: 15px; font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .persona .sub { font-size: 12px; color: var(--tenue); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
   .chip { flex: 0 0 auto; font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
   .chip.completo { background: var(--verde-fondo); color: var(--verde); }
   .chip.al_dia   { background: var(--verde-fondo); color: var(--verde); }
@@ -224,7 +226,7 @@
   .prox-dia { flex: 0 0 66px; font-size: 13px; font-weight: 600; color: var(--tenue); }
   .prox-dia.ya { color: var(--rojo); }
   .prox-que { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  .prox-nom { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prox-nom { font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
   .prox-marca { color: var(--ambar); }
   .prox-ok { color: var(--verde); font-weight: 600; }
   .prox-est { font-size: 13px; color: var(--tenue); }

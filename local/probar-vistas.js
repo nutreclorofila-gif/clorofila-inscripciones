@@ -1295,6 +1295,11 @@ console.log('\n--- Tareas: recordatorios de la planilla y To Do ---');
     td('idhoyimp00001', 'De hoy importante de prueba', diaMas(0), 'high')] })).vistaTareas();
   chequear('dentro de «Hoy», lo importante va primero',
     enOrden(hoyMezcla, ['>Hoy (2)<', 'De hoy importante de prueba', 'De hoy normal de prueba']), hoyMezcla.replace(/<[^>]+>/g, ' '));
+  chequear('nombres, renglones de Plata y próximas fechas van hasta en dos renglones, sin «…» en uno solo',
+    ['.persona .nom', '.persona .sub', '.prox-nom'].every(sel => {
+      const m = fuente.match(new RegExp(sel.replace(/\./g, '\\.').replace(/ /g, '\\s+') + '\\s*\\{([^}]*)\\}'));
+      return m && /-webkit-line-clamp: 2/.test(m[1]) && !/nowrap/.test(m[1]);
+    }), '');
   chequear('un título largo se corta a tres renglones en pantalla',
     /\.tarea-tt \{[^}]*-webkit-line-clamp: 3/.test(fuente) && /<span class="tarea-tt">/.test(conPrefijo), '');
   const conGente = Object.assign(JSON.parse(JSON.stringify(base0)), { ediciones: [
