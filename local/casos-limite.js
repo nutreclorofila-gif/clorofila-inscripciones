@@ -76,6 +76,33 @@ caso(
   }
 );
 
+caso(
+  'una fila marcada «Sin pago, no inscripta» no avisa: ni sin grupo, ni sin edición, ni fuera de cupo',
+  'es una marca a propósito de alguien que no se anotó (14/12): en rojo hacía creer que había una inscripción perdida',
+  () => {
+    const crudo = {
+      panelValores: [
+        ['Actividad','Edición','Cupo','Anotados','Quedan','Estado'],
+        ['Curso de cocina','Curso de cocina — Octubre 2026 (Mañana)','15','1','14','Abierto']
+      ],
+      panelFormulas: [['','','','','',''],
+        ['','','','=COUNTIFS(\'Inscriptos Octubre 2026\'!K:K;"Curso de cocina — Octubre 2026";\'Inscriptos Octubre 2026\'!E:E;"Mañana*")','','']],
+      hojas: { 'Inscriptos Octubre 2026': [H,
+        fila({nombre:'Ana', actividad:'Curso de cocina', horario:'Mañana', monto:'12200', edicion:'Curso de cocina — Octubre 2026'}),
+        fila({nombre:'Marca', actividad:'Curso de cocina', horario:'Sin pago, no inscripta (consultó por la mañana)', monto:'', edicion:'Curso de cocina — Octubre 2026'}),
+        fila({nombre:'Perdida', actividad:'Curso de cocina', horario:'', monto:'12200', edicion:'Curso de cocina — Octubre 2026'})
+      ]},
+      generadoEn: HOY.toISOString()
+    };
+    const e = G.construirEstado(crudo, HOY);
+    const deMarca = e.alertas.filter(x => /Marca/.test(x.texto));
+    const perdida = e.alertas.filter(x => x.tipo === 'sin_grupo' && /Perdida/.test(x.texto));
+    const fuera = (e.fueraDeCupo || []).filter(x => x.nombre === 'Marca');
+    return deMarca.length === 0 && perdida.length === 1 && fuera.length === 0 ? true
+      : 'alertas de la marca: ' + deMarca.map(x => x.texto).join(' | ') + ' · Perdida: ' + perdida.length + ' · fuera de cupo: ' + fuera.length;
+  }
+);
+
 console.log('\n--- 3. Panel con basura ---');
 caso(
   'ignora la fila de la fórmula de avisos y las filas vacías',

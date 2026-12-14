@@ -1888,10 +1888,20 @@ function esFilaDePrueba(f) {
   return /\bPRUEBA\b/.test(f.edicion || '');
 }
 
+/**
+ * Fila que se deja a propósito como marca de alguien que NO se inscribió («Sin pago,
+ * no inscripta», 9/12). No es una inscripción perdida: no se
+ * avisa que no tiene grupo ni edición, y no va a «fuera de cupo». Leo, 14/12: «me
+ * sigue apareciendo en rojo».
+ */
+function esNoInscripta(f) {
+  return /\bno inscript[oa]s?\b/i.test((f.horario || '') + ' ' + (f.edicion || ''));
+}
+
 function listarFueraDeCupo(filas, usadas, hoy) {
   return filas.filter(function (f) {
     if (usadas[f.clave] || !f.edicion) return false;
-    if (esFilaDePrueba(f)) return false;
+    if (esFilaDePrueba(f) || esNoInscripta(f)) return false;
     return estaVigente(f.hoja, false, hoy) || estaVigente(f.edicion, false, hoy);
   }).map(function (f) {
     return {
@@ -2777,6 +2787,7 @@ function detectarAlertas(todasLasEdiciones, filas, usadas, hoy, duplicadas, espe
     filas.forEach(function (f) {
       if (normalizarNombre(f.hoja) !== normalizarNombre(partes[0])) return;
       if (!coincideCriterio(f.edicion, partes[1])) return;
+      if (esNoInscripta(f)) return;
       var entra = gruposPorK[k].some(function (c) { return coincideCriterio(f.horario, c); });
       if (!entra) {
         alertas.push({
@@ -2794,7 +2805,7 @@ function detectarAlertas(todasLasEdiciones, filas, usadas, hoy, duplicadas, espe
     var intencional = PREFIJOS_INTENCIONALES.some(function (p) {
       return f.edicion.toLowerCase().indexOf(p.toLowerCase()) === 0;
     });
-    if (intencional || !f.edicion || esFilaDePrueba(f)) return;
+    if (intencional || !f.edicion || esFilaDePrueba(f) || esNoInscripta(f)) return;
     if (!estaVigente(f.hoja, false, hoy) && !estaVigente(f.edicion, false, hoy)) return;
     alertas.push({
       nivel: 'media', tipo: 'huerfana', edicion: f.edicion,

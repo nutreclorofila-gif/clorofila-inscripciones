@@ -779,6 +779,13 @@ const MUTACIONES = [
    "    todoDeHoy().forEach(function (t) {", "    [].forEach(function (t) {"],
   ['el globo de Tareas no cuenta las del To Do', INDEX,
    "return (r ? r.length : 0) + (t && t.tareas ? t.tareas.filter(esDelToDoParaAhora).length : 0);", "return (r ? r.length : 0);"],
+  // Fila marcada «Sin pago, no inscripta» (14/12).
+  ['la marca «no inscripta» vuelve a avisar sin grupo', CODIGO,
+   "      if (esNoInscripta(f)) return;\n", ""],
+  ['la marca «no inscripta» vuelve a avisar sin edición', CODIGO,
+   "esFilaDePrueba(f) || esNoInscripta(f)) return;", "esFilaDePrueba(f)) return;"],
+  ['la marca «no inscripta» vuelve a fuera de cupo', CODIGO,
+   "esFilaDePrueba(f) || esNoInscripta(f)) return false;", "esFilaDePrueba(f)) return false;"],
   ['un ✓ de otro día se manda con la fila equivocada', INDEX,
    "{ tipo: 'recordatorio', fila: rec.fila, clave: rec.clave }, d.titulo);", "{ tipo: 'recordatorio', fila: Number(d.fila) + 1, clave: rec.clave }, d.titulo);"]
 ];
