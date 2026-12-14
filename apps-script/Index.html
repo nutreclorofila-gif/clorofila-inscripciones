@@ -773,7 +773,8 @@
 
   function plata(n) {
     var v = Math.round(Number(n) || 0);
-    return (v < 0 ? '-' : '') + '$ ' + String(Math.abs(v)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    // Espacio que no corta (Leo, 10/12): «$» quedaba al final de un renglón y el número en el siguiente.
+    return (v < 0 ? '-' : '') + '$\u00a0' + String(Math.abs(v)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   }
   function hora(iso) {
     var d = new Date(iso);

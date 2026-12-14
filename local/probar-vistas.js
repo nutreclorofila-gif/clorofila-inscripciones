@@ -623,13 +623,13 @@ console.log('\n--- Solapa Grupos (Eventos y empresas) ---');
   } else { fallas++; console.log('  FALLA lo descartado: «' + resumen + '» / arriba del plegado: ' + (h.slice(0, h.indexOf('<details>')).indexOf('Descartado') !== -1)); }
   corridos++;
   const tarjeta = h.slice(pos('Confirmado Pronto'), pos('Confirmado Tarde'));
-  const falta = ['viernes 6/11/2026 · 19 a 22:30', '11 personas', '$ 16.500', '$ 3.300', '$ 13.200', 'Confirmar el horario',
+  const falta = ['viernes 6/11/2026 · 19 a 22:30', '11 personas', '$\u00a016.500', '$\u00a03.300', '$\u00a013.200', 'Confirmar el horario',
     'href="https://business.facebook.com/latest/inbox/all?selected_item_id=1&amp;thread_type=WEC_MESSAGE"', 'Confirmado'].filter(t => tarjeta.indexOf(t) === -1);
   if (!falta.length) console.log('  ok    la tarjeta dice fecha, horario, personas, total, seña, saldo, próximo paso y el chat');
   else { fallas++; console.log('  FALLA a la tarjeta le falta: ' + falta.join(' | ')); }
   corridos++;
   const texto = h.slice(pos('Propuesta Uno'));
-  if (/fines de noviembre/.test(texto) && /8 a 10</.test(texto) && !/8 a 10 personas/.test(texto) && /\$ 2\.100<\/b> por persona/.test(texto)) {
+  if (/fines de noviembre/.test(texto) && /8 a 10</.test(texto) && !/8 a 10 personas/.test(texto) && /\$\u00a02\.100<\/b> por persona/.test(texto)) {
     console.log('  ok    fecha y personas en texto se muestran tal cual, y sin total va el precio por persona');
   } else { fallas++; console.log('  FALLA la tarjeta con texto: ' + texto.slice(0, 300)); }
 
@@ -637,7 +637,7 @@ console.log('\n--- Solapa Grupos (Eventos y empresas) ---');
   // que estén dibujados: si no, el escape no se estaría probando.
   corridos++;
   const enPropuesta = cargarUI(Object.assign({}, datosBase, { eventos: [g({ grupo: 'Propuesta Con Total', estado: 'propuesta', total: 14700, saldo: 14700 })] })).vistaGrupos();
-  if (/\$ 14\.700/.test(enPropuesta) && !/Saldo/.test(enPropuesta)) console.log('  ok    en una propuesta va el total y no el saldo');
+  if (/\$\u00a014\.700/.test(enPropuesta) && !/Saldo/.test(enPropuesta)) console.log('  ok    en una propuesta va el total y no el saldo');
   else { fallas++; console.log('  FALLA la propuesta muestra saldo o no muestra el total: ' + enPropuesta.slice(0, 300)); }
 
   const hostil = cargarUI(Object.assign({}, datosBase, { eventos: [
@@ -736,7 +736,7 @@ console.log('\n--- Solapa Grupos (Eventos y empresas) ---');
   uiC.abrir('grupo-7');
   const abierto = uiC.vistaCupos();
   const ta = abierto.slice(abierto.indexOf('Grupo Medio'), abierto.indexOf('Edicion Tarde'));
-  if (/Saldo a cobrar <b>\$ 13\.200<\/b>/.test(ta) && /Confirmar el horario/.test(ta) && /href="https:\/\/x\.com\/chat"/.test(ta)) {
+  if (/Saldo a cobrar <b>\$\u00a013\.200<\/b>/.test(ta) && /Confirmar el horario/.test(ta) && /href="https:\/\/x\.com\/chat"/.test(ta)) {
     console.log('  ok    al tocarla muestra el saldo a cobrar, el próximo paso y el chat');
   } else { fallas++; console.log('  FALLA al tocar la tarjeta del grupo: ' + ta.slice(0, 300)); }
   corridos++;
@@ -1300,6 +1300,8 @@ console.log('\n--- Tareas: recordatorios de la planilla y To Do ---');
       const m = fuente.match(new RegExp(sel.replace(/\./g, '\\.').replace(/ /g, '\\s+') + '\\s*\\{([^}]*)\\}'));
       return m && /-webkit-line-clamp: 2/.test(m[1]) && !/nowrap/.test(m[1]);
     }), '');
+  chequear('el monto no se parte: entre «$» y el número va un espacio que no corta',
+    cargarUI(base0).plata(4800) === '$\u00a04.800' && cargarUI(base0).plata(-1500) === '-$\u00a01.500', cargarUI(base0).plata(4800));
   chequear('un título largo se corta a tres renglones en pantalla',
     /\.tarea-tt \{[^}]*-webkit-line-clamp: 3/.test(fuente) && /<span class="tarea-tt">/.test(conPrefijo), '');
   const conGente = Object.assign(JSON.parse(JSON.stringify(base0)), { ediciones: [
