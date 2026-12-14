@@ -973,6 +973,7 @@ caso(
                                 ['Otra Prueba', '', ED_V, '05/11/2026', '', '', 'Sin pago', '', '', '']]);
     const d = tipos(raro, 'estado_desconocido');
     return (tipos(raro, 'pago_en_persona').length === 0 && d.length === 1 && /Agendado para marzo/.test(d[0].detalle) &&
+            /Visita Prueba/.test(d[0].texto) && /Estado/.test(d[0].texto) &&
             tipos(noViene, 'pago_en_persona').length === 0 && tipos(noViene, 'estado_desconocido').length === 0) ||
       'raro: ' + JSON.stringify(d) + ' · no viene: ' + tipos(noViene, 'pago_en_persona').length;
   }
