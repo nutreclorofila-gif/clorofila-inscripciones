@@ -87,6 +87,21 @@ caso('un recordatorio con la fecha pasada avisa una vez',
     const r2 = A.queAvisar([H], new Date(2026, 10, 1, 11), r1.estado, [HR, R('Pagar el alquiler', '30/10/2026')]);
     return (r1.mails.length === 1 && /^Pasó la fecha/.test(r1.mails[0].asunto) && r2.mails.length === 0) || `${r1.mails.length}/${r2.mails.length}`; });
 
+caso('«No viene» y «Sin pago» no cuentan como pendientes',
+  '14/12: el mail «Pagos en persona pendientes» incluía a quien no viene',
+  () => A.queAvisar([H, V('Ana Prueba', '05/11/2026', 'No viene'), V('Beto Prueba', '05/11/2026', 'Sin pago')], a10, {}).mails.length === 0 || 'avisó');
+caso('un Estado que no se reconoce no es pendiente: el resumen lo lista aparte, con la fila',
+  'antes contaba como pendiente sin avisar, y nadie se enteraba de que estaba mal escrito',
+  () => { const r = A.queAvisar([H, V('Ana Prueba', '05/11/2026', 'Agendado 2027')], a10, {}, [HR, R('Algo de prueba', '05/11/2026', 'Quizás')]);
+    const m = r.mails[0] || {};
+    return (r.mails.length === 1 && /^Estados que no reconozco \(2\)/.test(m.asunto) && /«Agendado 2027» \(fila 2/.test(m.cuerpo) &&
+            /«Quizás»/.test(m.cuerpo) && !/Lo que está pendiente/.test(m.cuerpo)) || JSON.stringify(r.mails); });
+caso('con pendientes y Estados raros, el resumen trae las dos cosas',
+  'lo raro no puede tapar lo pendiente ni al revés',
+  () => { const r = A.queAvisar([H, V('Ana Prueba', '05/11/2026'), V('Beto Prueba', '05/11/2026', 'Agendado')], a10, { visto: { 'ana prueba|curso de cocina — prueba': true } });
+    const m = r.mails[0] || {};
+    return (r.mails.length === 1 && /^Pendientes \(1\)/.test(m.asunto) && /Lo que está pendiente/.test(m.cuerpo) && /«Agendado»/.test(m.cuerpo)) || JSON.stringify(r.mails); });
+
 caso('varias cosas nuevas juntas van en un solo mail',
   'se cargaron 13 de golpe el 4/10: 13 mails en la misma hora es ruido',
   () => { const r = A.queAvisar([H, V('Ana Prueba', '05/11/2026'), V('Otra Prueba', '')], a8, {}, [HR, R('Algo', ''), R('Otra cosa', '06/11/2026')]);

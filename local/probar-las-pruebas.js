@@ -37,6 +37,7 @@ const PUBLICAR = path.join(base, 'local', 'publicar-pagina.sh');
 const DESPLEGAR = path.join(base, 'desplegar.sh');
 const REVISOR = path.join(base, 'local', 'revisar-app.js');
 const MANIFEST = path.join(base, 'web', 'manifest.webmanifest');
+const AVISOS = path.join(base, 'avisos', 'Avisos.gs');
 
 // La base tiene que estar en verde. Si verificar.sh ya falla sin tocar nada,
 // cada mutación "se detecta" por la falla que ya estaba y el resultado da un
@@ -779,6 +780,19 @@ const MUTACIONES = [
    "    todoDeHoy().forEach(function (t) {", "    [].forEach(function (t) {"],
   ['el globo de Tareas no cuenta las del To Do', INDEX,
    "return (r ? r.length : 0) + (t && t.tareas ? t.tareas.filter(esDelToDoParaAhora).length : 0);", "return (r ? r.length : 0);"],
+  // Estados que no se reconocen (14/12).
+  ['el mail cuenta un Estado raro como pendiente', AVISOS,
+   "  return 'desconocido';\n}", "  return 'pendiente';\n}"],
+  ['el mail cuenta «No viene» como pendiente', AVISOS,
+   "/^no vin|^no vien|^no va\\b|^sin pago|^no inscript/.test(e)) return 'no_vino';", "/^no vin/.test(e)) return 'no_vino';"],
+  ['el resumen no lista los Estados raros', AVISOS,
+   "    if (raros.length) {\n      cuerpo +=", "    if (false) {\n      cuerpo +="],
+  ['la app cuenta una visita con Estado raro como pendiente', CODIGO,
+   ": /^cancel|^anul/.test(e) ? 'cancelado' : 'desconocido';", ": /^cancel|^anul/.test(e) ? 'cancelado' : 'pendiente';"],
+  ['la app cuenta un recordatorio con Estado raro como pendiente', CODIGO,
+   ": /^deleg/.test(e) ? 'delegado' : 'desconocido',", ": /^deleg/.test(e) ? 'delegado' : 'pendiente',"],
+  ['la app calla el Estado raro de una visita', CODIGO,
+   "        texto: v.nombre + ': no entiendo el Estado de su visita',", "        texto: '',"],
   // Fila marcada «Sin pago, no inscripta» (14/12).
   ['la marca «no inscripta» vuelve a avisar sin grupo', CODIGO,
    "      if (esNoInscripta(f)) return;\n", ""],
@@ -791,7 +805,7 @@ const MUTACIONES = [
 ];
 
 const original = {};
-[CODIGO, INDEX, PREVIEW, WEB, GENERAR_WEB, PUBLICAR, DESPLEGAR, REVISOR, MANIFEST].forEach(f => { original[f] = fs.readFileSync(f, 'utf8'); });
+[CODIGO, INDEX, PREVIEW, WEB, GENERAR_WEB, PUBLICAR, DESPLEGAR, REVISOR, MANIFEST, AVISOS].forEach(f => { original[f] = fs.readFileSync(f, 'utf8'); });
 const restaurar = () => Object.keys(original).forEach(f => fs.writeFileSync(f, original[f]));
 process.on('exit', restaurar);
 process.on('SIGINT', () => { restaurar(); process.exit(1); });

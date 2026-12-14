@@ -61,10 +61,20 @@ function sinTildes(s) {
   return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
+/**
+ * Un Estado que no se reconoce ya NO cuenta como pendiente (14/12: «No viene» y
+ * «Sin pago» entraban al mail como pendientes, y «Agendado 2027…» a Recordatorios).
+ * Va aparte, como «desconocido», y el resumen lo lista para que se corrija.
+ */
 function estadoDe(texto) {
   var e = sinTildes(texto);
-  return !e || /^pend/.test(e) ? 'pendiente' : /^pag/.test(e) ? 'pago' : /^hech/.test(e) ? 'hecho' : /^deleg/.test(e) ? 'delegado'
-       : /^no vin/.test(e) ? 'no_vino' : /^cancel|^anul/.test(e) ? 'cancelado' : 'pendiente';
+  if (!e || /^pend|^confirm/.test(e)) return 'pendiente';
+  if (/^pag/.test(e)) return 'pago';
+  if (/^hech/.test(e)) return 'hecho';
+  if (/^deleg/.test(e)) return 'delegado';
+  if (/^no vin|^no vien|^no va\b|^sin pago|^no inscript/.test(e)) return 'no_vino';
+  if (/^cancel|^anul/.test(e)) return 'cancelado';
+  return 'desconocido';
 }
 
 function fechaDe(texto) {
@@ -88,7 +98,7 @@ function leerFilas(filas) {
     res.push({
       tipo: 'visita', fila: i + 2, nombre: nombre, titulo: nombre + ' viene al estudio a pagar' + grupoSinConfirmar(f[2]),
       edicion: String(f[2] || '').trim(), fecha: d.fecha, dia: d.dia, hora: String(f[4] || '').trim(),
-      monto: String(f[5] || '').trim(), estado: estadoDe(f[6]), notas: String(f[8] || '').trim(),
+      monto: String(f[5] || '').trim(), estado: estadoDe(f[6]), estadoTexto: String(f[6] || '').trim(), notas: String(f[8] || '').trim(),
       clave: sinTildes(nombre) + '|' + sinTildes(f[2])
     });
   });
@@ -104,7 +114,7 @@ function leerRecordatorios(filas) {
     var d = fechaDe(f[1]);
     res.push({
       tipo: 'recordatorio', fila: i + 2, titulo: que, edicion: '', fecha: d.fecha, dia: d.dia,
-      hora: String(f[2] || '').trim(), monto: '', estado: estadoDe(f[4]), notas: String(f[3] || '').trim(),
+      hora: String(f[2] || '').trim(), monto: '', estado: estadoDe(f[4]), estadoTexto: String(f[4] || '').trim(), notas: String(f[3] || '').trim(),
       clave: 'rec|' + sinTildes(que) + '|' + d.dia
     });
   });
@@ -138,8 +148,9 @@ function queAvisar(filas, ahora, estado, filasRec) {
   var est = { visto: Object.assign({}, (estado && estado.visto) || {}), resumen: (estado && estado.resumen) || '',
               vencida: Object.assign({}, (estado && estado.vencida) || {}) };
   var hoy = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
-  var pend = leerFilas(filas).concat(leerRecordatorios(filasRec))
-    .filter(function (v) { return v.estado === 'pendiente'; });
+  var todas = leerFilas(filas).concat(leerRecordatorios(filasRec));
+  var pend = todas.filter(function (v) { return v.estado === 'pendiente'; });
+  var raros = todas.filter(function (v) { return v.estado === 'desconocido'; });
   var mails = [];
 
   // Lo nuevo va en UN mail: si se cargan varias cosas juntas, un mail por cada
@@ -167,17 +178,27 @@ function queAvisar(filas, ahora, estado, filasRec) {
     }
   });
 
-  if (pend.length && ahora.getHours() >= HORA_RESUMEN && est.resumen !== fechaClave(hoy)) {
+  if ((pend.length || raros.length) && ahora.getHours() >= HORA_RESUMEN && est.resumen !== fechaClave(hoy)) {
     var dias = function (v) { return v.fecha ? Math.round((v.fecha - hoy) / 86400000) : null; };
     var titulos = function (l) { return l.map(function (v) { return v.titulo; }).join('; '); };
     var deHoy = pend.filter(function (v) { return dias(v) === 0; });
     var deManana = pend.filter(function (v) { return dias(v) === 1; });
     var asunto = deHoy.length ? 'HOY: ' + titulos(deHoy)
                : deManana.length ? 'Mañana: ' + titulos(deManana)
-               : 'Pendientes (' + pend.length + '): ' + titulos(pend);
-    mails.push({ asunto: asunto, cuerpo: 'Lo que está pendiente:\n\n' +
-      pend.map(function (v) { return linea(v, hoy); }).join('\n\n') +
-      '\n\nCuando algo se resuelve, cambiá el Estado en su pestaña (Pagó / Hecho / No vino / Cancelado).' });
+               : pend.length ? 'Pendientes (' + pend.length + '): ' + titulos(pend)
+               : 'Estados que no reconozco (' + raros.length + ')';
+    var cuerpo = pend.length
+      ? 'Lo que está pendiente:\n\n' + pend.map(function (v) { return linea(v, hoy); }).join('\n\n') +
+        '\n\nCuando algo se resuelve, cambiá el Estado en su pestaña (Pagó / Hecho / No vino / Cancelado).'
+      : '';
+    if (raros.length) {
+      cuerpo += (cuerpo ? '\n\n' : '') + 'Estos Estados no los reconozco y NO los cuento como pendientes:\n\n' +
+        raros.map(function (v) {
+          return '- ' + v.titulo + ': «' + v.estadoTexto + '» (fila ' + v.fila + ' de la pestaña "' + hoja(v) + '")';
+        }).join('\n') +
+        '\n\nUsá Pendiente, Pagó, Hecho, Delegado, No vino o Cancelado.';
+    }
+    mails.push({ asunto: asunto, cuerpo: cuerpo });
     est.resumen = fechaClave(hoy);
   }
 

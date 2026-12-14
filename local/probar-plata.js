@@ -965,6 +965,19 @@ caso(
   () => tipos(conVisitas([['Visita Prueba', '', ED_V, '05/11/2026', '', '', 'Confirmado', '', '', '']]), 'pago_en_persona').length === 1 || 'no alertó con el estado Confirmado'
 );
 caso(
+  'un estado que no se reconoce no es una visita por venir: avisa aparte, con lo que dice',
+  '14/12: «No viene» y «Sin pago» salían en rojo como si fueran a venir a pagar',
+  () => {
+    const raro = conVisitas([['Visita Prueba', '', ED_V, '05/11/2026', '', '', 'Agendado para marzo', '', '', '']]);
+    const noViene = conVisitas([['Visita Prueba', '', ED_V, '05/11/2026', '', '', 'No viene', '', '', ''],
+                                ['Otra Prueba', '', ED_V, '05/11/2026', '', '', 'Sin pago', '', '', '']]);
+    const d = tipos(raro, 'estado_desconocido');
+    return (tipos(raro, 'pago_en_persona').length === 0 && d.length === 1 && /Agendado para marzo/.test(d[0].detalle) &&
+            tipos(noViene, 'pago_en_persona').length === 0 && tipos(noViene, 'estado_desconocido').length === 0) ||
+      'raro: ' + JSON.stringify(d) + ' · no viene: ' + tipos(noViene, 'pago_en_persona').length;
+  }
+);
+caso(
   'el día de hoy dice HOY',
   'el mismo día es cuando hay que estar en el estudio',
   () => {
@@ -1053,6 +1066,16 @@ console.log('\n--- Recordatorios ---');
 const REC = 'Recordatorios';
 const HREC = ['Qué','Para cuándo','Hora','Detalle','Estado','Quién lo cargó','Cargado el'];
 const conRec = (filasR) => armar(ED_V, 15, [], null, null, { [REC]: [HREC].concat(filasR) });
+caso(
+  'un recordatorio con un Estado que no se reconoce no va a Tareas: avisa aparte',
+  '14/12: «Agendado 2027…» entraba como pendiente',
+  () => {
+    const e = conRec([['Algo agendado de prueba', '01/11/2026', '', '', 'Agendado 2027', 'Prueba', '']]);
+    const d = tipos(e, 'estado_desconocido');
+    return (tipos(e, 'recordatorio').length === 0 && d.length === 1 && /Agendado 2027/.test(d[0].detalle) &&
+            !(e.recordatorios || []).some(r => /Algo agendado/.test(r.que))) || JSON.stringify(d);
+  }
+);
 caso(
   'un recordatorio para hoy da alerta alta que dice HOY',
   'Leo pidió que los recordatorios importantes aparezcan en la app',

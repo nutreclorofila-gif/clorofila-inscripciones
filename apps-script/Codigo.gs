@@ -1666,7 +1666,10 @@ function leerRecordatorios(filas, respuestas) {
       fila: i + 2, que: que, dia: dia,
       fecha: p ? new Date(Number(p[2]), Number(p[1]) - 1, Number(p[0])) : null,
       hora: String(f[2] || '').trim(), detalle: String(f[3] || '').trim(),
-      estado: /^hech|^cancel|^anul/.test(e) ? 'cerrado' : /^deleg/.test(e) ? 'delegado' : 'pendiente',
+      // Lo que no se reconoce no es pendiente (14/12: «Agendado 2027…» salía en Tareas).
+      estado: !e || /^pend/.test(e) ? 'pendiente' : /^hech|^cancel|^anul/.test(e) ? 'cerrado'
+            : /^deleg/.test(e) ? 'delegado' : 'desconocido',
+      estadoTexto: String(f[4] || '').trim(),
       quien: String(f[5] || '').trim(),
       clave: normalizarNombre(que)
     });
@@ -1700,15 +1703,18 @@ function leerVisitas(filas) {
     if (!nombre) return;
     var dia = fechaDeInscripcion(f[3]);
     var e = normalizarNombre(f[6]);
-    var estado = !e || /^pend/.test(e) ? 'pendiente' : /^pag/.test(e) ? 'pago'
-               : /^no vin/.test(e) ? 'no_vino' : /^cancel|^anul/.test(e) ? 'cancelado' : 'pendiente';
+    // Un Estado que no se reconoce no cuenta como pendiente (14/12: «No viene» y
+    // «Sin pago» salían en rojo como visitas por venir). Se avisa aparte.
+    var estado = !e || /^pend|^confirm/.test(e) ? 'pendiente' : /^pag/.test(e) ? 'pago'
+               : /^no vin|^no vien|^no va\b|^sin pago|^no inscript/.test(e) ? 'no_vino'
+               : /^cancel|^anul/.test(e) ? 'cancelado' : 'desconocido';
     var p = dia ? dia.split('/') : null;
     res.push({
       fila: i + 2, nombre: nombre, edicion: String(f[2] || '').trim(),
       dia: dia, fecha: p ? new Date(Number(p[2]), Number(p[1]) - 1, Number(p[0])) : null,
       hora: String(f[4] || '').trim(),
       monto: Number(String(f[5] || '').replace(/[^\d]/g, '')) || 0,
-      estado: estado, tally: /^s[ií]/i.test(String(f[7] || '').trim()),
+      estado: estado, estadoTexto: String(f[6] || '').trim(), tally: /^s[ií]/i.test(String(f[7] || '').trim()),
       notas: String(f[8] || '').trim()
     });
   });
@@ -3149,6 +3155,14 @@ function detectarAlertas(todasLasEdiciones, filas, usadas, hoy, duplicadas, espe
   var hoyDia = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
   (visitas || []).forEach(function (v) {
     var donde = 'En la pestaña "' + HOJA_VISITAS + '", fila ' + v.fila + '.';
+    if (v.estado === 'desconocido') {
+      alertas.push({
+        nivel: 'media', tipo: 'estado_desconocido', edicion: v.edicion,
+        texto: v.nombre + ': no entiendo el Estado de su visita',
+        detalle: 'Dice «' + v.estadoTexto + '» y no la cuento como pendiente. Usá Pendiente, Pagó, No vino o Cancelado. ' + donde
+      });
+      return;
+    }
     if (v.estado === 'pendiente') {
       var texto;
       if (!v.fecha) {
@@ -3194,6 +3208,15 @@ function detectarAlertas(todasLasEdiciones, filas, usadas, hoy, duplicadas, espe
     // no de conversaciones... como alguien que pasa por el espacio, alguien que
     // falta pagar, no cada mensaje». No viaja al teléfono.
     if (r.estado === 'delegado') return;
+    if (r.estado === 'desconocido') {
+      alertas.push({
+        nivel: 'media', tipo: 'estado_desconocido', edicion: '',
+        texto: 'Un recordatorio con un Estado que no entiendo',
+        detalle: '«' + r.que + '» dice «' + r.estadoTexto + '» y no lo cuento como pendiente. ' +
+                 'Usá Pendiente, Hecho, Delegado o Cancelado. En la pestaña "Recordatorios", fila ' + r.fila + '.'
+      });
+      return;
+    }
     if (r.estado !== 'pendiente') return;
     // «Aprobar en Tikzet a X»: cuando Leo aprueba, la rutina saca el «Pendiente
     // de aprobación» de la fila de X, pero nadie le pone Hecho al recordatorio
