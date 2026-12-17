@@ -150,6 +150,12 @@
   .grupo .sub { font-size: 13px; color: var(--tenue); margin-top: 2px; }
   .grupo .dato { font-size: 14px; margin-top: 8px; }
   .grupo .dato b { font-weight: 600; }
+  .vacio-renglon { font-size: 13px; color: var(--tenue); padding: 10px 0; border-bottom: 1px solid var(--linea); overflow-wrap: anywhere; }
+  .curso-renglon + .curso-renglon { border-top: 1px solid var(--linea); }
+  .curso-renglon .cabeza { display: flex; align-items: center; gap: 10px; padding: 12px 14px; }
+  .cr-nom { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+  .cr-cuenta { font-size: 14px; color: var(--tenue); white-space: nowrap; }
+  .cr-cuenta b { color: var(--texto); font-weight: 600; }
   .g-filas { margin-top: 8px; }
   .g-fila { display: flex; gap: 10px; font-size: 14px; padding: 5px 0; border-top: 1px solid var(--linea); }
   .g-fila:first-child { border-top: 0; }
@@ -1190,11 +1196,22 @@
     // 14/10/2026). No son una edición: no suman a los cupos ni a los lugares
     // libres de arriba, que salen del servidor y solo cuentan ediciones.
     var cuando = function (iso) { var t = iso ? new Date(iso).getTime() : NaN; return isNaN(t) ? Infinity : t; };
+    // Leo, 17/12 («organizá mejor la app»): cinco grupos del curso de 2027, cada uno
+    // en una tarjeta grande con un 0 o un 1, tapaban lo de esta semana. Los cursos
+    // que empiezan en más de tres semanas van juntos al final, un renglón cada uno.
+    var lejos = hoyAMedianoche().getTime() + DIAS_CURSO_LEJOS * 864e5;
+    var esCursoLejano = function (e) { return e.esCurso && cuando(e.inicio || e.fecha) > lejos && cuando(e.inicio || e.fecha) !== Infinity; };
+    var cursosLejos = porFecha(vigentes.filter(esCursoLejano));
+    vigentes = vigentes.filter(function (e) { return !esCursoLejano(e); });
     var filas = vigentes.map(function (e) { return { t: cuando(e.inicio || e.fecha), html: tarjeta(e) }; })
       .concat(gruposEnCupos().map(function (g) { return { t: g.fecha ? fechaLocal(g.fecha).getTime() : Infinity, html: tarjetaGrupoEnCupos(g) }; }));
     // Con la misma fecha va primero la edición (sort es estable).
     filas.sort(function (a, b) { return a.t === b.t ? 0 : (a.t < b.t ? -1 : 1); });
     html += filas.map(function (f) { return f.html; }).join('');
+    if (cursosLejos.length) {
+      html += '<div class="seccion">Curso de cocina: grupos que empiezan más adelante (' + cursosLejos.length + ')</div>' +
+        '<div class="tarjeta">' + cursosLejos.map(renglonDeCurso).join('') + '</div>';
+    }
 
     // Leo, 24/10: «lo que no aparece son las gift cards». Estaban solo al final de
     // Plata. Acá van quién y para qué, sin montos: Cupos es la portada.
@@ -1286,6 +1303,36 @@
     '</div>';
   }
 
+  var DIAS_CURSO_LEJOS = 21;
+  /** Un grupo del curso que empieza más adelante: un renglón, y al tocarlo la gente. */
+  function renglonDeCurso(e) {
+    var abierta = ABIERTAS[e.id];
+    var cuenta = e.cupo === null ? e.anotados + ' · cupo sin cargar'
+      : e.anotados + ' de ' + e.cupo + (e.quedan === 0 ? ' · lleno' : e.quedan < 0 ? ' · ' + Math.abs(e.quedan) + ' de más' : '');
+    return '<div class="curso-renglon">' +
+      '<button class="cabeza" data-ed="' + e.id + '" aria-expanded="' + !!abierta + '">' +
+        '<span class="cr-nom">' + esc(e.subtitulo || e.edicion) + (e.abierta ? '' : ' · cerrada') + '</span>' +
+        '<span class="cr-cuenta"><b>' + esc(cuenta) + '</b> ' + (abierta ? '▴' : '▾') + '</span>' +
+      '</button>' +
+      restriccionesDe(e) +
+      (abierta ? detalleDeEdicion(e) : '') +
+    '</div>';
+  }
+
+  /** La gente de una edición y quién espera lugar: lo que se ve al tocar su tarjeta. */
+  function detalleDeEdicion(e) {
+    var esperan = (DATOS.espera || []).filter(function (x) { return x.edicion === e.edicion && !x.yaAnotado; });
+    return '<div class="detalle">' + (e.personas.length
+      ? e.personas.map(function (p) { return persona(p); }).join('') +
+        '<button class="copiar" data-copiar="' + e.id + '">Copiar la lista de anotados</button>'
+      : '<div class="vacio">Todavía no se anotó nadie.</div>') +
+      (esperan.length
+        ? '<div class="seccion">Esperando lugar</div>' +
+          esperan.map(function (x, i) { return enEspera(x, e.id + '-esp' + i); }).join('')
+        : '') +
+      '</div>';
+  }
+
   function tarjeta(e) {
     var cuando = cuandoEsLaEdicion(e);
     // Quien ya se anotó en esta misma edición no espera nada: su fila de la
@@ -1330,15 +1377,7 @@
         '</div>' +
       '</button>' +
       restriccionesDe(e) +
-      (abierta ? '<div class="detalle">' + (e.personas.length
-        ? e.personas.map(function (p) { return persona(p); }).join('') +
-          '<button class="copiar" data-copiar="' + e.id + '">Copiar la lista de anotados</button>'
-        : '<div class="vacio">Todavía no se anotó nadie.</div>') +
-        (esperan.length
-          ? '<div class="seccion">Esperando lugar</div>' +
-            esperan.map(function (x, i) { return enEspera(x, e.id + '-esp' + i); }).join('')
-          : '') +
-        '</div>' : '') +
+      (abierta ? detalleDeEdicion(e) : '') +
     '</div>';
   }
 
@@ -1515,6 +1554,18 @@
     '</div></div>';
   }
 
+  /**
+   * El nombre de una edición en Plata. El curso que ya empezó y se sigue cobrando
+   * se llamaba «Martes 19-21h» a secas y quedaba entre lo que viene con $ 161.400
+   * (17/12): lleva el mes de su pestaña, «Curso de agosto · Martes 19-21h».
+   */
+  function nombreEnPlata(e) {
+    var nombre = e.subtitulo || e.edicion;
+    if (!e.cobrando) return nombre;
+    var m = /inscriptos\s+([a-záéíóúñ]+)/i.exec((e.regla && e.regla.hoja) || '');
+    return (m ? 'Curso de ' + m[1].toLowerCase() : 'Curso que ya empezó') + ' · ' + nombre;
+  }
+
   /** Ediciones de la más vieja a la más nueva; las que no tienen fecha, al final. */
   function porFecha(lista) {
     return lista.map(function (e, i) {
@@ -1542,14 +1593,21 @@
       '</div></div>';
 
     html += '<div class="seccion">Por edición</div>';
-    html += vigentes.map(function (e) {
+    // Leo, 17/12: los grupos sin nadie anotado salían uno por uno con «$ 0».
+    // Van juntos en un renglón al final; en Cupos están enteros.
+    var vacias = vigentes.filter(function (e) { return !e.anotados && !e.recaudado && !e.saldo && !e.porVencer; });
+    var conPlata = vigentes.filter(function (e) { return vacias.indexOf(e) === -1; });
+    html += conPlata.map(function (e) {
       return '<div class="persona"><div class="quien">' +
-        '<div class="nom">' + esc(e.subtitulo || e.edicion) + '</div>' +
+        '<div class="nom">' + esc(nombreEnPlata(e)) + '</div>' +
         '<div class="sub">' + esc(e.titulo) + ' · ' + e.anotados + (e.anotados === 1 ? ' anotado' : ' anotados') +
           (e.saldo ? ' · falta ' + plata(e.saldo) : '') +
           (e.porVencer ? ' · más adelante ' + plata(e.porVencer) : '') + '</div></div>' +
         '<span style="font-weight:700;font-variant-numeric:tabular-nums">' + plata(e.recaudado) + '</span></div>';
-    }).join('') || '<div class="vacio">No hay ediciones vigentes.</div>';
+    }).join('') || (vacias.length ? '' : '<div class="vacio">No hay ediciones vigentes.</div>');
+    if (vacias.length) {
+      html += '<div class="vacio-renglon">Sin anotados todavía: ' + vacias.map(function (e) { return esc(nombreEnPlata(e)); }).join(' · ') + '</div>';
+    }
 
     var pendientes = [];
     vigentes.forEach(function (e) {
@@ -1563,7 +1621,7 @@
           var clave = x.p.hoja + '#' + x.p.fila;
           return '<div class="persona" data-quien="' + esc(clave) + '"><div class="quien">' +
             '<div class="nom">' + esc(x.p.nombre) + '</div>' +
-            '<div class="sub">' + esc(x.e.subtitulo || x.e.edicion) + ' · ' + esc(x.p.nota || '') + '</div></div>' +
+            '<div class="sub">' + esc(nombreEnPlata(x.e)) + ' · ' + esc(x.p.nota || '') + '</div></div>' +
             '<span class="chip ' + x.p.estadoPago + '">' +
               ETIQUETAS[x.p.estadoPago] + (x.p.saldo ? ' ' + plata(x.p.saldo) : '') + '</span></div>' +
             (CONTACTOS[clave] ? contacto(x.p) : '');
