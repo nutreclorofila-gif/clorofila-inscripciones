@@ -784,7 +784,7 @@ const MUTACIONES = [
   ['el mail cuenta un Estado raro como pendiente', AVISOS,
    "  return 'desconocido';\n}", "  return 'pendiente';\n}"],
   ['el mail cuenta «No viene» como pendiente', AVISOS,
-   "/^no vin|^no vien|^no va\\b|^sin pago|^no inscript/.test(e)) return 'no_vino';", "/^no vin/.test(e)) return 'no_vino';"],
+   "/^no vin|^no vien|^no va\\b|^sin pago|^no pag|^no inscript/.test(e)) return 'no_vino';", "/^no vin/.test(e)) return 'no_vino';"],
   ['el resumen no lista los Estados raros', AVISOS,
    "    if (raros.length) {\n      cuerpo +=", "    if (false) {\n      cuerpo +="],
   ['la app cuenta una visita con Estado raro como pendiente', CODIGO,
@@ -793,6 +793,13 @@ const MUTACIONES = [
    ": /^deleg/.test(e) ? 'delegado' : 'desconocido',", ": /^deleg/.test(e) ? 'delegado' : 'pendiente',"],
   ['la app calla el Estado raro de una visita', CODIGO,
    "        texto: v.nombre + ': no entiendo el Estado de su visita',", "        texto: '',"],
+  // «No pagó» en una visita y «NO ASISTEN» en la Edición (17/12).
+  ['la app vuelve a avisar una visita «No pagó» como Estado raro', CODIGO,
+   "^sin pago|^no pag|^no inscript/.test(e) ? 'no_vino'", "^sin pago|^no inscript/.test(e) ? 'no_vino'"],
+  ['el mail vuelve a contar «No pagó» como Estado raro', AVISOS,
+   "^sin pago|^no pag|^no inscript/.test(e)) return 'no_vino';", "^sin pago|^no inscript/.test(e)) return 'no_vino';"],
+  ['una fila «NO ASISTEN» vuelve a avisar que no entra', CODIGO,
+   "'Gift card', 'No asiste'];", "'Gift card'];"],
   // Fila marcada «Sin pago, no inscripta» (14/12).
   ['la marca «no inscripta» vuelve a avisar sin grupo', CODIGO,
    "      if (esNoInscripta(f)) return;\n", ""],

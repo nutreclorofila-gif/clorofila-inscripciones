@@ -970,7 +970,8 @@ caso(
   () => {
     const raro = conVisitas([['Visita Prueba', '', ED_V, '05/11/2026', '', '', 'Agendado para marzo', '', '', '']]);
     const noViene = conVisitas([['Visita Prueba', '', ED_V, '05/11/2026', '', '', 'No viene', '', '', ''],
-                                ['Otra Prueba', '', ED_V, '05/11/2026', '', '', 'Sin pago', '', '', '']]);
+                                ['Otra Prueba', '', ED_V, '05/11/2026', '', '', 'Sin pago', '', '', ''],
+                                ['Tercera Prueba', '', ED_V, '05/11/2026', '', '', 'No pagó', '', '', '']]);
     const d = tipos(raro, 'estado_desconocido');
     return (tipos(raro, 'pago_en_persona').length === 0 && d.length === 1 && /Agendado para marzo/.test(d[0].detalle) &&
             /Visita Prueba/.test(d[0].texto) && /Estado/.test(d[0].texto) &&

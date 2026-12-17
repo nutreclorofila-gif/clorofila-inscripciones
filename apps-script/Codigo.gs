@@ -134,7 +134,8 @@ var MAX_LARGO_RESPUESTA = 1000;
 /** Prefijos de la columna K que son intencionales, no errores de carga. */
 // «En espera»: pagó otra fecha y entra solo si queda lugar (14/11); no ocupa cupo.
 // «Baja …»: se fue (con o sin devolución); salía como fila suelta (17/11, una baja del pan del 1/12).
-var PREFIJOS_INTENCIONALES = ['Reubicado', 'Lista de espera', 'En espera', 'Baja', 'Cancelado', 'Anulado', 'Gift card'];
+// «NO ASISTEN …»: pagó y avisó que no viene, cerrado por Leo (17/12); salía como fila suelta.
+var PREFIJOS_INTENCIONALES = ['Reubicado', 'Lista de espera', 'En espera', 'Baja', 'Cancelado', 'Anulado', 'Gift card', 'No asiste'];
 
 
 /* ======================================================================
@@ -1706,7 +1707,7 @@ function leerVisitas(filas) {
     // Un Estado que no se reconoce no cuenta como pendiente (14/12: «No viene» y
     // «Sin pago» salían en rojo como visitas por venir). Se avisa aparte.
     var estado = !e || /^pend|^confirm/.test(e) ? 'pendiente' : /^pag/.test(e) ? 'pago'
-               : /^no vin|^no vien|^no va\b|^sin pago|^no inscript/.test(e) ? 'no_vino'
+               : /^no vin|^no vien|^no va\b|^sin pago|^no pag|^no inscript/.test(e) ? 'no_vino'
                : /^cancel|^anul/.test(e) ? 'cancelado' : 'desconocido';
     var p = dia ? dia.split('/') : null;
     res.push({

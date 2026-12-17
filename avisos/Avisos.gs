@@ -72,7 +72,7 @@ function estadoDe(texto) {
   if (/^pag/.test(e)) return 'pago';
   if (/^hech/.test(e)) return 'hecho';
   if (/^deleg/.test(e)) return 'delegado';
-  if (/^no vin|^no vien|^no va\b|^sin pago|^no inscript/.test(e)) return 'no_vino';
+  if (/^no vin|^no vien|^no va\b|^sin pago|^no pag|^no inscript/.test(e)) return 'no_vino';
   if (/^cancel|^anul/.test(e)) return 'cancelado';
   return 'desconocido';
 }

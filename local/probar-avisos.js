@@ -87,9 +87,9 @@ caso('un recordatorio con la fecha pasada avisa una vez',
     const r2 = A.queAvisar([H], new Date(2026, 10, 1, 11), r1.estado, [HR, R('Pagar el alquiler', '30/10/2026')]);
     return (r1.mails.length === 1 && /^Pasó la fecha/.test(r1.mails[0].asunto) && r2.mails.length === 0) || `${r1.mails.length}/${r2.mails.length}`; });
 
-caso('«No viene» y «Sin pago» no cuentan como pendientes',
+caso('«No viene», «Sin pago» y «No pagó» no cuentan como pendientes',
   '14/12: el mail «Pagos en persona pendientes» incluía a quien no viene',
-  () => A.queAvisar([H, V('Ana Prueba', '05/11/2026', 'No viene'), V('Beto Prueba', '05/11/2026', 'Sin pago')], a10, {}).mails.length === 0 || 'avisó');
+  () => A.queAvisar([H, V('Ana Prueba', '05/11/2026', 'No viene'), V('Beto Prueba', '05/11/2026', 'Sin pago'), V('Caro Prueba', '05/11/2026', 'No pagó')], a10, {}).mails.length === 0 || 'avisó');
 caso('un Estado que no se reconoce no es pendiente: el resumen lo lista aparte, con la fila',
   'antes contaba como pendiente sin avisar, y nadie se enteraba de que estaba mal escrito',
   () => { const r = A.queAvisar([H, V('Ana Prueba', '05/11/2026', 'Agendado 2027')], a10, {}, [HR, R('Algo de prueba', '05/11/2026', 'Quizás')]);
