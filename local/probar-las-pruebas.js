@@ -378,6 +378,15 @@ const MUTACIONES = [
    'if (ed.abierta && !ed.esCurso && ed.cupo > 0 && ed.quedan === 0) {', 'if (ed.abierta && ed.cupo > 0 && ed.quedan === 0) {'],
   ['un taller lleno y Abierto deja de avisar', CODIGO,
    'if (ed.abierta && !ed.esCurso && ed.cupo > 0 && ed.quedan === 0) {', 'if (false) {'],
+  // Cupos y Plata más ordenados (17/12).
+  ['los cursos lejanos vuelven a ir en tarjetas grandes', INDEX,
+   "  var DIAS_CURSO_LEJOS = 21;", "  var DIAS_CURSO_LEJOS = 100000;"],
+  ['una fila de PRUEBA vuelve a la lista de espera', CODIGO,
+   "    .filter(function (x) { return !/\\bPRUEBA\\b/.test(String(x.nombre || '') + ' ' + String(x.quiere || '')); });", "    ;"],
+  ['los grupos sin anotados vuelven uno por uno en Plata', INDEX,
+   "return !e.anotados && !e.recaudado && !e.saldo && !e.porVencer; });", "return false; });"],
+  ['el curso que ya empezó pierde el mes en Plata', INDEX,
+   "    if (!e.cobrando) return nombre;", "    return nombre;"],
   // Atrasadas plegadas (17/12).
   ['las atrasadas vuelven a ir todas a la vista', INDEX,
    "ATRASADAS_A_LA_VISTA = 5;", "ATRASADAS_A_LA_VISTA = 500;"],

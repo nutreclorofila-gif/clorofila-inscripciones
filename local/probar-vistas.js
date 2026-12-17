@@ -358,6 +358,24 @@ console.log('\n--- Escribirle a la gente desde donde aparece ---');
     return h.slice(i, fin === -1 ? undefined : fin);
   };
 
+  // 17/12: en Plata, los grupos sin anotados van juntos en un renglón; el curso
+  // que ya empezó lleva el mes de su pestaña.
+  {
+    const base0 = est;
+    const ed = (o) => Object.assign({}, base0.ediciones[0], { personas: [], pendientes: [], restricciones: [], vigente: true, saldo: 0, porVencer: 0 }, o);
+    const pl = cargarUI(Object.assign({}, base0, { ediciones: [
+      ed({ id: 'p1', subtitulo: 'Vacia Uno', edicion: 'Vacia Uno', anotados: 0, recaudado: 0 }),
+      ed({ id: 'p2', subtitulo: 'Con Gente', edicion: 'Con Gente', anotados: 3, recaudado: 7800 }),
+      ed({ id: 'p3', subtitulo: 'Martes 19-21h', edicion: 'Curso — Martes 19-21h', anotados: 13, recaudado: 161400, saldo: 4800, cobrando: true, vigente: false,
+           regla: { hoja: 'Inscriptos Agosto 2026' } }),
+      ed({ id: 'p4', subtitulo: 'Vacia Dos', edicion: 'Vacia Dos', anotados: 0, recaudado: 0 })] })).vistaPlata();
+    const pe = trozoDesde(pl, 'Por edición');
+    chequeo('en Plata, los grupos sin anotados van juntos en un renglón y no uno por uno con $ 0',
+      /class="vacio-renglon">Sin anotados todavía: Vacia Uno · Vacia Dos</.test(pl) && !/<div class="nom">Vacia (Uno|Dos)</.test(pl) && /<div class="nom">Con Gente</.test(pe),
+      pe.replace(/<[^>]+>/g, ' ').slice(0, 300));
+    chequeo('en Plata, el curso que ya empezó dice de qué mes es',
+      /<div class="nom">Curso de agosto · Martes 19-21h</.test(pl) && !/<div class="nom">Con Gente · /.test(pl), pe.replace(/<[^>]+>/g, ' ').slice(0, 300));
+  }
   // En Plata, "Falta que paguen" es de donde sale el cobro: tocar a quien debe
   // tiene que abrir su WhatsApp, sin pasar por Cupos a buscarlo.
   const deben = trozoDesde(ui.vistaPlata(), 'Falta que paguen');
@@ -660,7 +678,7 @@ console.log('\n--- Solapa Grupos (Eventos y empresas) ---');
   // Un estado de verdad (Cupos usa ediciones, alertas, espera…), con dos ediciones a mano.
   const Gc = require('./cargar.js').cargar();
   const estBase = Gc.paraElTelefono(Gc.construirEstado(datosBase, new Date()));
-  const molde = Object.assign({}, estBase.ediciones[0], { personas: [], pendientes: [], restricciones: [], abierta: true });
+  const molde = Object.assign({}, estBase.ediciones[0], { personas: [], pendientes: [], restricciones: [], abierta: true, esCurso: false });
   const ediciones = [
     Object.assign({}, molde, { id: 'ed-pronto', subtitulo: 'Edicion Pronto', edicion: 'Edicion Pronto', inicio: enDias(3).toISOString(), fecha: enDias(3).toISOString(), vigente: true }),
     Object.assign({}, molde, { id: 'ed-tarde', subtitulo: 'Edicion Tarde', edicion: 'Edicion Tarde', inicio: enDias(30).toISOString(), fecha: enDias(30).toISOString(), vigente: true })
@@ -685,6 +703,23 @@ console.log('\n--- Solapa Grupos (Eventos y empresas) ---');
       && pc('Grupo Medio') < pc('Edicion Tarde') && pc('Edicion Tarde') < pc('Grupo Sin Fecha')) {
     console.log('  ok    los grupos confirmados y realizados van entre las ediciones, por fecha; sin fecha, al final');
   } else { fallas++; console.log('  FALLA el orden en Cupos: ' + ['Grupo Realizado','Edicion Pronto','Grupo Medio','Edicion Tarde','Grupo Sin Fecha'].map(pc).join(', ')); }
+  // 17/12: los grupos del curso que empiezan en más de tres semanas van juntos al
+  // final, un renglón cada uno; el que empieza pronto sigue con su tarjeta.
+  corridos++;
+  const cursoUI = cargarUI(Object.assign({}, conGrupos, { ediciones: ediciones.concat([
+    Object.assign({}, molde, { id: 'ed-cl1', esCurso: true, anotados: 1, cupo: 14, quedan: 13, subtitulo: 'Curso Lejos Uno', edicion: 'Curso Lejos Uno', inicio: enDias(60).toISOString(), fecha: enDias(60).toISOString(), vigente: true }),
+    Object.assign({}, molde, { id: 'ed-cl2', esCurso: true, anotados: 0, cupo: 14, quedan: 14, subtitulo: 'Curso Lejos Dos', edicion: 'Curso Lejos Dos', inicio: enDias(40).toISOString(), fecha: enDias(40).toISOString(), vigente: true }),
+    Object.assign({}, molde, { id: 'ed-cp', esCurso: true, anotados: 5, cupo: 14, quedan: 9, subtitulo: 'Curso Pronto', edicion: 'Curso Pronto', inicio: enDias(7).toISOString(), fecha: enDias(7).toISOString(), vigente: true })]) }));
+  const vcl = cursoUI.vistaCupos(), q = (t) => vcl.indexOf(t);
+  const secc = q('Curso de cocina: grupos que empiezan más adelante (2)');
+  const renglones = vcl.slice(secc).match(/class="curso-renglon"/g) || [];
+  cursoUI.abrir('ed-cl1');
+  const vcl2 = cursoUI.vistaCupos();
+  if (secc !== -1 && q('Curso Pronto') < q('Grupo Sin Fecha') && q('Grupo Sin Fecha') < secc && secc < q('Curso Lejos Dos') && q('Curso Lejos Dos') < q('Curso Lejos Uno')
+      && renglones.length === 2 && /Curso Lejos Uno<\/span><span class="cr-cuenta"><b>1 de 14<\/b>/.test(vcl) && !/data-copiar="ed-cl1"/.test(vcl)
+      && /Todavía no se anotó nadie|data-copiar="ed-cl1"/.test(vcl2.slice(vcl2.indexOf('Curso Lejos Uno')))) {
+    console.log('  ok    los cursos que empiezan en más de tres semanas van juntos al final, un renglón cada uno, por fecha, y se abren al tocarlos');
+  } else { fallas++; console.log('  FALLA los cursos lejanos en Cupos: ' + [q('Curso Pronto'), q('Grupo Sin Fecha'), secc, q('Curso Lejos Dos'), q('Curso Lejos Uno'), renglones.length].join(', ')); }
   corridos++;
   const fuera = ['Grupo Propuesta', 'Grupo Descartado', 'Grupo Cancelado', 'Grupo Cobrado'].filter(t => pc(t) !== -1);
   if (!fuera.length) console.log('  ok    propuestas, descartados, cancelados y cobrados no van en Cupos');

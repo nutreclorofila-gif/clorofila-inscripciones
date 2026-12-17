@@ -175,6 +175,19 @@ caso(
   }
 );
 caso(
+  'una fila de PRUEBA en la lista de espera no es alguien esperando',
+  '17/12: «PRUEBA Ordenar canje» salía al pie de Cupos como «Esperan lugar, pero no sé para qué fecha»',
+  () => {
+    const e = armar('Taller de pastas — 12/11/2026', 12, [{nombre:'A',monto:'2600'}], null, null, { 'Lista de espera': [
+      ['LISTA DE ESPERA: se llena sola.'], ['nombre','email','celular','Espera para'],
+      ['PRUEBA Ordenar canje','p@x.com','099111444','(PRUEBA, anulada) prueba del formulario'],
+      ['Otra Fila','o@x.com','099111555','(PRUEBA) anulada'],
+      ['Prueba Apellido','q@x.com','099111666','Taller de pastas 12/11/2026']] });
+    const n = (e.espera || []).map(x => x.nombre).join(', ');
+    return n === 'Prueba Apellido' || n;
+  }
+);
+caso(
   'una lista de espera con todo resuelto no avisa que no se pudo leer',
   '14/11: con las dos filas en RESUELTO salió «Hay 2 en la lista de espera y no pude leer ninguna»',
   () => {

@@ -1587,7 +1587,10 @@ function leerEspera(filas, ediciones) {
   // «RESUELTO 29/10: anotado en el 20/11 (no queda en espera)»: ya no espera
   // nada, y en Cupos salía como «Esperan lugar, pero no sé para qué fecha» (14/11).
   // Se leyó bien: cuenta como leída, no como pestaña ilegible.
-  var lista = leidas.filter(function (x) { return !/^resuelt|no queda en espera/i.test(String(x.quiere || '')); });
+  var lista = leidas.filter(function (x) { return !/^resuelt|no queda en espera/i.test(String(x.quiere || '')); })
+    // Una fila de prueba («PRUEBA Ordenar canje», 8/12) no es nadie esperando:
+    // salía al pie de Cupos (17/12). Con mayúsculas, como en esFilaDePrueba.
+    .filter(function (x) { return !/\bPRUEBA\b/.test(String(x.nombre || '') + ' ' + String(x.quiere || '')); });
 
   // Sin esto, una lista vacía y una pestaña que no se supo leer se ven igual
   // desde afuera: las dos dan cero.
