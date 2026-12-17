@@ -753,6 +753,16 @@ console.log('\n--- Solapa Grupos (Eventos y empresas) ---');
   if (hc.indexOf('Grupo privado') === -1 || hc.indexOf('Saldo a cobrar') === -1) { fallas++; console.log('  FALLA no se dibujó el grupo hostil abierto en Cupos: el escape no se está probando'); }
   else if (!/<img|<script|a"b|<q>|<kbd>|<sub>|<mark>/.test(hc)) console.log('  ok    en Cupos lo escrito en la pestaña también se escapa');
   else { fallas++; console.log('  FALLA quedó HTML sin escapar en Cupos: ' + hc.slice(0, 300)); }
+  // 17/12 (AyL): «18 a 20:30 (llegamos 17:15; …)» ocupaba tres renglones en la portada.
+  corridos++;
+  const conParen = cargarUI(Object.assign({}, conGrupos, { eventos: [g({ fila: 9, grupo: 'Grupo Paren', estado: 'confirmado',
+    fecha: iso(enDias(4)), fechaTexto: 'jueves 9/9 (lo eligieron)', horario: '18 a 20:30 (llegamos 17:15)', total: 100, sena: 20, saldo: 80 })] }));
+  const cerrada = conParen.vistaCupos();
+  conParen.abrir('grupo-9');
+  const abiertaP = conParen.vistaCupos();
+  if (/jueves 9\/9 · 18 a 20:30</.test(cerrada) && !/llegamos|lo eligieron/.test(cerrada) && /llegamos 17:15/.test(abiertaP) && /lo eligieron/.test(abiertaP)) {
+    console.log('  ok    en la portada del grupo, el día y la hora sin paréntesis; enteros al tocarla');
+  } else { fallas++; console.log('  FALLA los paréntesis en la portada del grupo: ' + cerrada.slice(cerrada.indexOf('Grupo Paren'), cerrada.indexOf('Grupo Paren') + 300)); }
 
   corridos++;
   const sinCerrados = cargarUI(Object.assign({}, datosBase, { eventos: [eventos[0]] })).vistaGrupos();
@@ -777,7 +787,7 @@ console.log('\n--- Solapa Grupos (Eventos y empresas) ---');
 
   // 24/10: el próximo paso largo va en dos renglones y entero al tocarlo; la seña de una propuesta es pedida.
   corridos++;
-  const largo = 'Esperar respuesta. '.repeat(12) + '<img src=x onerror=alert(1)>';
+  const largo = 'Esperar respuesta. '.repeat(12) + '<img src=x onerror=alert(1)>' + ' — 26/11 nota vieja <img src=y onerror=alert(2)> — (antes) 20/11 otra nota';
   const hp = cargarUI(Object.assign({}, datosBase, { eventos: [
     g({ grupo: 'Paso Largo', estado: 'propuesta', proximoPaso: largo, total: 10000, sena: 2000, saldo: 8000 }),
     g({ grupo: 'Paso Corto', estado: 'confirmado', proximoPaso: 'Cobrar el saldo', total: 10000, sena: 2000, saldo: 8000 })] })).vistaGrupos();
@@ -787,6 +797,12 @@ console.log('\n--- Solapa Grupos (Eventos y empresas) ---');
       && /\.grupo details\.paso:not\(\[open\]\) > summary \{[^}]*-webkit-line-clamp: 2/.test(fs.readFileSync(path.join(base, 'apps-script', 'Index.html'), 'utf8'))) {
     console.log('  ok    el próximo paso largo va en dos renglones y se abre al tocarlo; el corto, entero; los dos escapados');
   } else { fallas++; console.log('  FALLA el próximo paso: ' + tLargo.slice(0, 300)); }
+  // 17/12 (AyL, 3.500 letras): a la vista solo la última nota; las anteriores, plegadas y contadas.
+  corridos++;
+  const resumenPaso = (tLargo.match(/<details class="paso"><summary>([\s\S]*?)<\/summary>/) || [])[1] || '';
+  if (!/nota vieja/.test(resumenPaso) && /<details class="historial"><summary>Notas anteriores \(2\)<\/summary><p>26\/11 nota vieja/.test(tLargo) && /<p>20\/11 otra nota<\/p>/.test(tLargo)) {
+    console.log('  ok    el próximo paso muestra solo la última nota; las anteriores van plegadas, contadas y sin «(antes)»');
+  } else { fallas++; console.log('  FALLA el próximo paso: ' + tLargo.slice(0, 300)); }
   // 13/11: en la columna del formato quedan párrafos copiados del chat; la
   // tarjeta se veía rara. Largo: dos renglones y entero al tocarlo, como el paso.
   corridos++;
@@ -795,13 +811,13 @@ console.log('\n--- Solapa Grupos (Eventos y empresas) ---');
     g({ grupo: 'Formato Corto', estado: 'confirmado', formato: 'Tapeo privado', total: 10000, sena: 2000, saldo: 8000 })] })).vistaGrupos();
   const fLargo = hf.slice(hf.indexOf('Formato Largo'), hf.indexOf('Formato Corto')), fCorto = hf.slice(hf.indexOf('Formato Corto'), hf.indexOf('Formato Corto') + 1200);
   if (/<details class="dato"><summary>Pidió una propuesta/.test(fLargo) && !/<b>x<\/b>/.test(hf)
-      && /<div class="dato">Tapeo privado<\/div>/.test(fCorto)
+      && /<span class="k">Qué<\/span><span class="v">Tapeo privado<\/span>/.test(fCorto)
       && /\.grupo details\.dato:not\(\[open\]\) > summary \{[^}]*-webkit-line-clamp: 2/.test(fs.readFileSync(path.join(base, 'apps-script', 'Index.html'), 'utf8'))) {
     console.log('  ok    el formato largo va en dos renglones y se abre al tocarlo; el corto, entero; escapados');
   } else { fallas++; console.log('  FALLA el formato largo: ' + fLargo.slice(0, 300)); }
   corridos++;
   const tProp = tLargo.slice(0, 1500);
-  if (/Seña pedida <b>/.test(tProp) && !/Saldo/.test(tProp.slice(0, tProp.indexOf('Próximo paso'))) && /Seña cobrada <b>/.test(tCorto) && /Saldo <b>/.test(tCorto)) {
+  if (/Seña pedida <b>/.test(tProp) && !/Saldo/.test(tProp.slice(0, tProp.indexOf('Próximo paso'))) && /Seña cobrada <b>/.test(tCorto) && /Saldo a cobrar <b>/.test(tCorto)) {
     console.log('  ok    en una propuesta dice «Seña pedida» y no lleva saldo; en un confirmado, «Seña cobrada» y saldo');
   } else { fallas++; console.log('  FALLA la seña: ' + tProp.slice(0, 400).replace(/<[^>]+>/g, ' ')); }
 
@@ -1266,8 +1282,8 @@ console.log('\n--- Tareas: recordatorios de la planilla y To Do ---');
   ];
   const uiT = cargarUI(conTareas([], { tareas }));
   const vt = uiT.vistaTareas();
-  chequear('el To Do va en grupos: Hoy, Atrasadas (por fecha), Importantes; los recordatorios; y al final lo de más adelante',
-    enOrden(vt, ['>Hoy (1)<', 'Vence hoy de prueba', '>Atrasadas (2)<', 'Vencida hace mucho de prueba', 'Vencida hace poco de prueba',
+  chequear('el To Do va en grupos: Hoy, Atrasadas (la más reciente primero), Importantes; los recordatorios; y al final lo de más adelante',
+    enOrden(vt, ['>Hoy (1)<', 'Vence hoy de prueba', '>Atrasadas (2)<', 'Vencida hace poco de prueba', 'Vencida hace mucho de prueba',
                  '>Importantes (2)<', 'Importante futura de prueba', 'Importante sin fecha de prueba', 'Recordatorios de la planilla',
                  '<details id="todoResto"', 'Futura de prueba', 'Normal sin fecha de prueba']) && /<div class="seccion">Tu To Do<\/div>/.test(vt),
     uiT.ordenarToDo(tareas).map(t => t.titulo).join(' | '));
@@ -1286,6 +1302,18 @@ console.log('\n--- Tareas: recordatorios de la planilla y To Do ---');
   chequear('«Más adelante» queda abierto si Leo lo abrió, aunque el panel se repinte al tocar ✓',
     /if \(ev\.target && ev\.target\.id === 'todoResto'\) TODO_RESTO_ABIERTO = ev\.target\.open;/.test(fuente) &&
     /\(TODO_RESTO_ABIERTO \? ' open' : ''\)/.test(fuente), '');
+  // Leo, 17/12: 40 atrasadas en fila tapaban todo. Cinco a la vista; el resto, plegado.
+  const muchasAtr = []; for (let i = 1; i <= 8; i++) muchasAtr.push(td('idatras0000' + i, 'Atrasada ' + i + ' de prueba', diaMas(-i)));
+  const va = cargarUI(conTareas([], { tareas: muchasAtr })).vistaTareas();
+  chequear('con más de cinco atrasadas, las cinco más recientes a la vista y las otras plegadas, con su cuenta',
+    (() => { const i = pos(va, '<details id="todoAtrasadas"'); if (i === -1) return false;
+             const pleg = va.slice(i, va.indexOf('</details>', i)), vis = va.slice(0, i);
+             return />Atrasadas \(8\)</.test(va) && /Ver 3 atrasadas más viejas/.test(pleg) &&
+               [1, 2, 3, 4, 5].every(n => vis.indexOf('Atrasada ' + n + ' de') !== -1) && [6, 7, 8].every(n => pleg.indexOf('Atrasada ' + n + ' de') !== -1) &&
+               !/<details id="todoAtrasadas" open/.test(va); })(), va.replace(/<[^>]+>/g, ' '));
+  chequear('las atrasadas plegadas quedan abiertas si Leo las abrió',
+    /if \(ev\.target && ev\.target\.id === 'todoAtrasadas'\) TODO_ATRASADAS_ABIERTO = ev\.target\.open;/.test(fuente) &&
+    /\(TODO_ATRASADAS_ABIERTO \? ' open' : ''\)/.test(fuente) && !/todoAtrasadas/.test(vt), '');
   const conPrefijo = cargarUI(conTareas([], { tareas: [td('idprefijo0001', '5 MÁS ADELANTE · Revisar la ficha de prueba', diaMas(0)),
     td('idprefijo0002', '1 GRUPOS · Llamar a un grupo de prueba', diaMas(0)), td('idprefijo0003', '2026 es el año de prueba', diaMas(0))] })).vistaTareas();
   chequear('el To Do se muestra sin el prefijo de orden de la secretaria («5 MÁS ADELANTE · …»), y no toca otros números',

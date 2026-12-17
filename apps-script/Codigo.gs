@@ -2284,6 +2284,14 @@ function cuentaDelCurso(p, cobrado, porVenir) {
     delete p.nota;
     return;
   }
+  // Leo, 17/12: quien dejó de pagar el curso y dijo que no va a pagar sale de lo
+  // que falta cobrar. Se marca en «pago verificado» (Incobrable …); lo que ya
+  // pagó sigue sumando al cobrado.
+  if (/^incobrable/i.test(String(p.verificado || '').trim())) {
+    p.estadoPago = 'incobrable';
+    p.nota = 'Incobrable: no va a pagar lo que falta («' + String(p.verificado).trim() + '»)';
+    return;
+  }
   if (pagoSaldado(p.verificado)) {
     p.estadoPago = 'completo';
     p.nota = 'Dado por completo («' + String(p.verificado).trim() + '» en pago verificado)';

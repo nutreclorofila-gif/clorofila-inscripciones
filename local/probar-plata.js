@@ -488,6 +488,18 @@ caso(
   }
 );
 caso(
+  '«Incobrable» en pago verificado saca a la persona de lo que falta cobrar, sin borrar lo que pagó',
+  'Leo, 17/12: quien dejó de pagar el curso y dijo que no paga no tiene que seguir apareciendo como deuda',
+  () => {
+    const e = conCuotas(CURSO, [{ nombre: 'Ana', email: 'ana@ejemplo.uy', monto: '4800', verificado: 'Incobrable (dijo que no sigue)' }],
+      [{ nombre: 'Ana', email: 'ana@ejemplo.uy', n: 1, monto: '4800' }]);
+    const p = e.ediciones[0].personas[0];
+    return (p.estadoPago === 'incobrable' && !p.saldo && !p.falta && p.monto === 4800 && /Incobrable/.test(p.nota) &&
+            e.ediciones[0].pendientes.length === 0 && !e.ediciones[0].saldo)
+      || p.estadoPago + ' / saldo ' + p.saldo + ' / falta ' + p.falta + ' / monto ' + p.monto;
+  }
+);
+caso(
   'una cuota pagada sin el monto escrito cuenta como una cuota, y lo dice',
   'en la pestaña real hay cuotas "Pagada" con el monto vacío; no contarlas deja deudas que no existen',
   () => {

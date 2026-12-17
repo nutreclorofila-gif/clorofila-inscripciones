@@ -136,7 +136,7 @@
   .chip { flex: 0 0 auto; font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
   .chip.completo { background: var(--verde-fondo); color: var(--verde); }
   .chip.al_dia   { background: var(--verde-fondo); color: var(--verde); }
-  .chip.cubierto { background: var(--crema); color: var(--tenue); }
+  .chip.cubierto, .chip.incobrable { background: var(--crema); color: var(--tenue); }
   .chip.parcial  { background: var(--ambar-fondo); color: var(--ambar); }
   .chip.sin_pago, .chip.revisar { background: var(--rojo-fondo); color: var(--rojo); }
   /* Estados de "Eventos y empresas". */
@@ -150,6 +150,15 @@
   .grupo .sub { font-size: 13px; color: var(--tenue); margin-top: 2px; }
   .grupo .dato { font-size: 14px; margin-top: 8px; }
   .grupo .dato b { font-weight: 600; }
+  .g-filas { margin-top: 8px; }
+  .g-fila { display: flex; gap: 10px; font-size: 14px; padding: 5px 0; border-top: 1px solid var(--linea); }
+  .g-fila:first-child { border-top: 0; }
+  .g-fila .k { flex: 0 0 68px; font-size: 12px; color: var(--tenue); padding-top: 2px; }
+  .g-fila .v { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .g-fila .v b { font-weight: 600; }
+  .grupo details.historial { margin-top: 8px; font-size: 13px; color: var(--tenue); }
+  .grupo details.historial > summary { font-size: 13px; color: var(--tenue); padding: 4px 0; min-height: 0; }
+  .grupo details.historial p { margin: 6px 0 0; padding-top: 6px; border-top: 1px solid var(--linea); overflow-wrap: anywhere; }
   .grupo .paso { font-size: 14px; margin-top: 10px; padding: 8px 10px; border-radius: 10px; background: var(--crema); }
   /* El grupo abierto en Cupos: el detalle ya es crema y ya tiene margen. */
   .detalle .grupo { padding: 4px 0 2px; }
@@ -855,7 +864,7 @@
 
   var ETIQUETAS = {
     completo: 'Pagó', parcial: 'Debe', al_dia: 'Al día', cubierto: 'Cubierto',
-    sin_pago: 'Sin pago', revisar: 'Revisar'
+    sin_pago: 'Sin pago', revisar: 'Revisar', incobrable: 'Incobrable'
   };
 
   /* ---------- render ---------- */
@@ -1250,13 +1259,10 @@
     var id = 'grupo-' + g.fila;
     var abierta = ABIERTAS[id];
     var cuando = g.fecha ? cuandoEs(fechaLocal(g.fecha)) : null;
-    var dia = [g.fechaTexto, g.horario].filter(Boolean).join(' · ');
+    // En la portada, el día y la hora sin lo de entre paréntesis (17/12, AyL:
+    // «18 a 20:30 (llegamos 17:15; …)» ocupaba tres renglones). Entero, al tocar.
+    var dia = [sinParentesis(g.fechaTexto), sinParentesis(g.horario)].filter(Boolean).join(' · ');
     var gente = g.personas ? esc(g.personas) + (/^\d+$/.test(g.personas) ? (g.personas === '1' ? ' persona' : ' personas') : '') : '';
-    var plataTxt = [];
-    if (g.saldo !== null && g.saldo !== undefined && g.total) plataTxt.push('Saldo a cobrar <b>' + plata(g.saldo) + '</b>');
-    if (g.total !== null && g.total !== undefined) plataTxt.push('Total <b>' + plata(g.total) + '</b>');
-    if (g.sena) plataTxt.push('Seña cobrada <b>' + plata(g.sena) + '</b>');
-    if (!plataTxt.length && g.precio) plataTxt.push('<b>' + plata(g.precio) + '</b> por persona');
     return '<div class="tarjeta">' +
       '<button class="cabeza" data-ed="' + id + '" aria-expanded="' + !!abierta + '">' +
         '<div class="quees">Grupo privado' + (g.estado === 'realizado' ? ' · hecho, falta cobrar' : '') +
@@ -1270,8 +1276,8 @@
         '</div>' +
       '</button>' +
       (abierta ? '<div class="detalle"><div class="grupo">' +
-        '<div class="dato">' + (plataTxt.length ? plataTxt.join(' · ') : 'Sin montos cargados') + '</div>' +
-        (g.proximoPaso ? '<div class="paso"><b>Próximo paso:</b> ' + esc(g.proximoPaso) + '</div>' : '') +
+        filasDelGrupo(g) +
+        pasoHtml(g.proximoPaso) +
         (g.chat ? '<div class="contacto" style="padding-top:10px"><a href="' + esc(g.chat) + '" target="_blank" rel="noopener">Abrir el chat' +
           (g.canal ? ' (' + esc(g.canal) + ')' : '') + '</a></div>' : '') +
         '</div></div>' : '') +
@@ -1441,34 +1447,66 @@
   // Leo, 24/10 («bien, seguí»): el próximo paso suele ser casi una copia del chat.
   // Si es largo va en dos renglones y se lee entero al tocarlo.
   var PASO_CORTO = 140;
+  // Leo, 17/12 (AyL: «es un relajo», «sigue larguísimo»): la celda trae la charla
+  // entera, 3.500 letras, con lo último adelante y cada nota separada por « — ».
+  // A la vista va solo la última nota; las anteriores, plegadas y contadas.
+  function partesDelPaso(texto) {
+    var partes = String(texto || '').split(/\s+—\s+/).map(function (s) {
+      return s.replace(/^\(antes\)\s*/i, '').trim();
+    }).filter(Boolean);
+    return { ultima: partes[0] || '', antes: partes.slice(1) };
+  }
   function pasoHtml(texto) {
     if (!texto) return '';
-    var t = '<b>Próximo paso:</b> ' + esc(texto);
-    return texto.length <= PASO_CORTO ? '<div class="paso">' + t + '</div>'
+    var p = partesDelPaso(texto);
+    var t = '<b>Próximo paso:</b> ' + esc(p.ultima);
+    var html = p.ultima.length <= PASO_CORTO ? '<div class="paso">' + t + '</div>'
       : '<details class="paso"><summary>' + t + '</summary></details>';
+    if (p.antes.length) {
+      html += '<details class="historial"><summary>Notas anteriores (' + p.antes.length + ')</summary>' +
+        p.antes.map(function (n) { return '<p>' + esc(n) + '</p>'; }).join('') + '</details>';
+    }
+    return html;
+  }
+
+  /** «18 a 20:30 (llegamos 17:15; …)» → «18 a 20:30»: lo de entre paréntesis va en el detalle. */
+  function sinParentesis(t) {
+    return String(t || '').replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+  }
+
+  /** Cuándo, qué, contacto y plata de un grupo, renglón por renglón (17/12). */
+  function filasDelGrupo(e) {
+    var fila = function (k, v) {
+      return v ? '<div class="g-fila"><span class="k">' + k + '</span><span class="v">' + v + '</span></div>' : '';
+    };
+    var cuando = [e.fechaTexto, e.horario].filter(Boolean).map(esc).join(' · ');
+    var gente = e.personas ? esc(e.personas) + (/^\d+$/.test(e.personas) ? (e.personas === '1' ? ' persona' : ' personas') : '') : '';
+    var contacto = [e.contacto && e.contacto !== e.grupo ? e.contacto : '', e.canal].filter(Boolean).map(esc).join(' · ');
+    var conSaldo = e.estado === 'confirmado' || e.estado === 'realizado';
+    var montos = [];
+    if (e.total !== null && e.total !== undefined) montos.push('Total <b>' + plata(e.total) + '</b>');
+    // En una propuesta la Seña es la que se le PIDIÓ, no una pagada (24/10).
+    if (e.sena) montos.push((conSaldo ? 'Seña cobrada' : 'Seña pedida') + ' <b>' + plata(e.sena) + '</b>');
+    if (conSaldo && e.saldo !== null && e.saldo !== undefined && e.total) montos.push('Saldo a cobrar <b>' + plata(e.saldo) + '</b>');
+    if (!montos.length && e.precio) montos.push('<b>' + plata(e.precio) + '</b> por persona');
+    return '<div class="g-filas">' +
+      fila('Cuándo', cuando || 'Sin fecha') +
+      fila('Personas', gente) +
+      // Un formato con un párrafo copiado del chat: dos renglones y entero al tocarlo (13/11).
+      fila('Qué', !e.formato ? '' : e.formato.length <= PASO_CORTO ? esc(e.formato)
+        : '<details class="dato"><summary>' + esc(e.formato) + '</summary></details>') +
+      fila('Contacto', contacto) +
+      fila('Plata', montos.join('<br>')) +
+    '</div>';
   }
 
   function tarjetaGrupo(e) {
     var rotulo = ESTADO_GRUPO[e.estado] || e.estadoTexto || 'Sin estado';
-    var sub = [e.contacto && e.contacto !== e.grupo ? e.contacto : '', e.tipo].filter(Boolean).join(' · ');
-    var cuando = [e.fechaTexto, e.horario].filter(Boolean).join(' · ');
-    var plataTxt = [];
-    if (e.total !== null && e.total !== undefined) plataTxt.push('Total <b>' + plata(e.total) + '</b>');
-    // En una propuesta la Seña es la que se le PIDIÓ, no una pagada (24/10): dice
-    // «Seña pedida» y no lleva saldo, que daba a entender que ya había pagado.
-    var conSaldo = e.estado === 'confirmado' || e.estado === 'realizado';
-    if (e.sena) plataTxt.push((conSaldo ? 'Seña cobrada' : 'Seña pedida') + ' <b>' + plata(e.sena) + '</b>');
-    if (conSaldo && e.saldo !== null && e.saldo !== undefined && e.total) plataTxt.push('Saldo <b>' + plata(e.saldo) + '</b>');
-    if (!plataTxt.length && e.precio) plataTxt.push('<b>' + plata(e.precio) + '</b> por persona');
     return '<div class="tarjeta"><div class="grupo">' +
       '<div class="cab"><div class="quien"><div class="nom">' + esc(e.grupo) + '</div>' +
-        (sub ? '<div class="sub">' + esc(sub) + '</div>' : '') + '</div>' +
+        (e.tipo ? '<div class="sub">' + esc(e.tipo) + '</div>' : '') + '</div>' +
         '<span class="chip ev-' + (ESTADO_GRUPO[e.estado] ? e.estado : 'otro') + '">' + esc(rotulo) + '</span></div>' +
-      '<div class="dato">' + (cuando ? '<b>' + esc(cuando) + '</b>' : 'Sin fecha') +
-        (e.personas ? ' · ' + esc(e.personas) + (/^\d+$/.test(e.personas) ? (e.personas === '1' ? ' persona' : ' personas') : '') : '') + '</div>' +
-      (e.formato ? (e.formato.length <= PASO_CORTO ? '<div class="dato">' + esc(e.formato) + '</div>'
-        : '<details class="dato"><summary>' + esc(e.formato) + '</summary></details>') : '') +
-      (plataTxt.length ? '<div class="dato">' + plataTxt.join(' · ') + '</div>' : '') +
+      filasDelGrupo(e) +
       pasoHtml(e.proximoPaso) +
       (e.chat ? '<div class="contacto" style="padding-top:10px"><a href="' + esc(e.chat) + '" target="_blank" rel="noopener">Abrir el chat' +
         (e.canal ? ' (' + esc(e.canal) + ')' : '') + '</a></div>' : '') +
@@ -1858,7 +1896,9 @@
 
   // Si Leo abrió «Más adelante», queda abierto aunque el panel se repinte (al tocar ✓).
   var TODO_RESTO_ABIERTO = false, GENTE_PASADA_ABIERTA = false, ALERTAS_PARA_HACER_ABIERTO = false;
+  var TODO_ATRASADAS_ABIERTO = false, ATRASADAS_A_LA_VISTA = 5;
   document.addEventListener('toggle', function (ev) {
+    if (ev.target && ev.target.id === 'todoAtrasadas') TODO_ATRASADAS_ABIERTO = ev.target.open;
     if (ev.target && ev.target.id === 'todoResto') TODO_RESTO_ABIERTO = ev.target.open;
     if (ev.target && ev.target.id === 'gentePasada') GENTE_PASADA_ABIERTA = ev.target.open;
     if (ev.target && ev.target.id === 'alertasParaHacer') ALERTAS_PARA_HACER_ABIERTO = ev.target.open;
@@ -1883,7 +1923,16 @@
       var grupo = function (titulo, lista) {
         return lista.length ? '<div class="tarea-grupo">' + titulo + ' (' + lista.length + ')</div>' + lista.map(fila).join('') : '';
       };
-      html += grupo('Hoy', g.hoy) + grupo('Atrasadas', g.atrasadas) + grupo('Importantes', g.importantes);
+      // Leo, 17/12 («organizá mejor la app»): eran 40 atrasadas en fila y tapaban
+      // todo lo demás. Van las más recientes primero; de la sexta en adelante, plegadas.
+      var atr = g.atrasadas.slice().sort(function (a, b) {
+        var fa = diaDeTexto(a.vence), fb = diaDeTexto(b.vence);
+        return (fb ? fb.getTime() : 0) - (fa ? fa.getTime() : 0);
+      });
+      var atrHtml = atr.length ? '<div class="tarea-grupo">Atrasadas (' + atr.length + ')</div>' + atr.slice(0, ATRASADAS_A_LA_VISTA).map(fila).join('') +
+        (atr.length > ATRASADAS_A_LA_VISTA ? '<details id="todoAtrasadas"' + (TODO_ATRASADAS_ABIERTO ? ' open' : '') + '><summary>Ver ' +
+          (atr.length - ATRASADAS_A_LA_VISTA) + ' atrasadas más viejas</summary>' + atr.slice(ATRASADAS_A_LA_VISTA).map(fila).join('') + '</details>' : '') : '';
+      html += grupo('Hoy', g.hoy) + atrHtml + grupo('Importantes', g.importantes);
       if (!td.tareas.length && !td.error) html += '<div class="tarea-nada">No hay nada pendiente en el To Do.</div>';
       else if (!g.hoy.length && !g.atrasadas.length && !g.importantes.length && !td.error) {
         html += '<div class="tarea-nada">Nada para hoy en el To Do.</div>';
@@ -2074,7 +2123,7 @@
     // Lo delegado ya no viaja (Leo, 15/10/2026: solo lo importante). Si llega de un
     // servidor viejo, esCargada lo saca del resto y no se muestra.
     var resto = DATOS.alertas.filter(function (a) { return !esCargada(a); });
-    if (resto.length) html += (visitas.length || recs.length ? '<div class="seccion">Revisar en la planilla (' + resto.length + ')</div>' : '') +
+    if (resto.length) html += (visitas.length || recs.length ? '<div class="seccion">Otros avisos (' + resto.length + ')</div>' : '') +
       resto.map(aviso).join('');
     return html;
   }
