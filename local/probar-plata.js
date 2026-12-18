@@ -694,6 +694,20 @@ caso(
   }
 );
 caso(
+  'una cuota que «vence en abril 2027» no se cobra en diciembre',
+  '18/12: «Vence en abril 2027.» no se leía y la cuota quedaba como vencida; salía «le toca pagar $ 9.600»',
+  () => {
+    const filas = [{ nombre: 'Ana', email: 'ana@ejemplo.uy', n: 1, monto: '4800', estado: 'Pagada' },
+      { nombre: 'Ana', email: 'ana@ejemplo.uy', n: 2, monto: '4800', estado: 'Pendiente', obs: 'Vence en abril 2027.' },
+      { nombre: 'Ana', email: 'ana@ejemplo.uy', n: 3, monto: '4800', estado: 'Pendiente', obs: 'Vence en abril / mayo 2027' }];
+    const gente = [{ nombre: 'Ana', email: 'ana@ejemplo.uy', monto: '4800' }];
+    const p = conCuotas(CURSO, gente, filas, null, new Date(2026, 11, 18)).ediciones[0].personas[0];
+    if (p.estadoPago !== 'al_dia' || /le toca pagar/.test(p.nota)) return 'el 18/12: ' + p.estadoPago + ' / ' + p.nota;
+    const abril = conCuotas(CURSO, gente, filas, null, new Date(2027, 3, 2)).ediciones[0].personas[0];
+    return (abril.estadoPago === 'parcial' && abril.saldo === 9600) || 'el 2/4: ' + abril.estadoPago + ' / ' + abril.saldo;
+  }
+);
+caso(
   'una seña sin plan se sigue debiendo entera',
   'no hay cuotas de por medio: no hay un "más adelante" que justifique no cobrarla',
   () => { const p = persona1('3000'); return (p.estadoPago === 'parcial' && p.saldo === 9200) || p.estadoPago + ' / ' + p.saldo; }

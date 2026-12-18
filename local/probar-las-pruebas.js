@@ -380,6 +380,8 @@ const MUTACIONES = [
    'if (ed.abierta && !ed.esCurso && ed.cupo > 0 && ed.quedan === 0) {', 'if (ed.abierta && ed.cupo > 0 && ed.quedan === 0) {'],
   ['un taller lleno y Abierto deja de avisar', CODIGO,
    'if (ed.abierta && !ed.esCurso && ed.cupo > 0 && ed.quedan === 0) {', 'if (false) {'],
+  ['«Vence en abril 2027» vuelve a quedar sin fecha', CODIGO,
+   "vence: vence ? fechaDeInscripcion(vence[1]) : venceEnMes(obs),", "vence: vence ? fechaDeInscripcion(vence[1]) : null,"],
   // «Cerrado: …» en un recordatorio (18/12).
   ['la app vuelve a tomar «Cerrado» como Estado raro', CODIGO,
    "/^hech|^cancel|^anul|^cerrad/.test(e) ? 'cerrado'", "/^hech|^cancel|^anul/.test(e) ? 'cerrado'"],

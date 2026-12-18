@@ -738,6 +738,23 @@ function fechaDeEdicion(texto) {
  * decía "se anotó el", no entraba en "Se anotaron N en los últimos 7 días" y
  * se sumaba a los "sin fecha", que el aviso le achacaba a Tikzet.
  */
+/**
+ * «Vence en abril 2027» (o «abril / mayo 2027»: se toma el primero) → «01/04/2027».
+ * Sin esto la cuota quedaba sin fecha y se contaba como ya vencida (18/12: una alumna
+ * salía con «le toca pagar $ 9.600» por las cuotas de abril y mayo).
+ */
+function venceEnMes(obs) {
+  var m = sinTildesBasico(String(obs || '')).match(
+    /vence\S*\s+(?:en\s+)?(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)(?:\s*\/\s*[a-z]+)?\s+(?:de\s+)?(\d{4})/);
+  if (!m) return null;
+  var mes = m[1] === 'setiembre' ? 9 : NOMBRES_MES.indexOf(m[1]) + 1;
+  return '01/' + (mes < 10 ? '0' : '') + mes + '/' + m[2];
+}
+
+function sinTildesBasico(t) {
+  return t.toLowerCase().replace(/[áàä]/g, 'a').replace(/[éèë]/g, 'e').replace(/[íìï]/g, 'i').replace(/[óòö]/g, 'o').replace(/[úùü]/g, 'u');
+}
+
 function fechaDeInscripcion(texto) {
   var t = String(texto || '').trim();
   var m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
@@ -2344,7 +2361,7 @@ function leerCuotas(filas) {
       monto: parsearMonto(monto),
       pagada: /^pagad[ao]/i.test(String(estado || '').trim()),
       pendiente: /^pendiente/i.test(String(estado || '').trim()),
-      vence: vence ? fechaDeInscripcion(vence[1]) : null,
+      vence: vence ? fechaDeInscripcion(vence[1]) : venceEnMes(obs),
       fila: o._fila,
       ligada: false
     };
