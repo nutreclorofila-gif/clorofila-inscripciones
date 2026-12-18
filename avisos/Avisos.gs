@@ -74,6 +74,8 @@ function estadoDe(texto) {
   if (/^deleg/.test(e)) return 'delegado';
   if (/^no vin|^no vien|^no va\b|^sin pago|^no pag|^no inscript/.test(e)) return 'no_vino';
   if (/^cancel|^anul/.test(e)) return 'cancelado';
+  // «Cerrado: Incobrable (…)» en un recordatorio (17/12).
+  if (/^cerrad/.test(e)) return 'hecho';
   return 'desconocido';
 }
 

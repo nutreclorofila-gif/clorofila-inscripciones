@@ -587,7 +587,7 @@ caso(
     const e = armar('Taller de pastas — 12/11/2026', 12, [{nombre:'Doble',monto:'2600',verificado:'sin verificar — posible duplicado de la fila 3'},
       {nombre:'Simple',monto:'2600',verificado:'sin verificar'}]);
     const t = tipos(e, 'sin_verificar').map(a => a.texto).join(' | ');
-    return (/Doble: posible pago duplicado, sin verificar/.test(t) && /Simple: hay un pago sin verificar/.test(t)) || t;
+    return (/Doble: posible pago duplicado, sin verificar/.test(t) && /Simple: falta confirmar su pago en el banco/.test(t)) || t;
   }
 );
 caso(
@@ -1101,6 +1101,15 @@ caso(
     const d = tipos(e, 'estado_desconocido');
     return (tipos(e, 'recordatorio').length === 0 && d.length === 1 && /Agendado 2027/.test(d[0].detalle) &&
             !(e.recordatorios || []).some(r => /Algo agendado/.test(r.que))) || JSON.stringify(d);
+  }
+);
+caso(
+  'un recordatorio «Cerrado: …» está cerrado: ni Tareas ni Estado raro',
+  '18/12: «Cerrado: Incobrable (…)» de una cuota salía en Alertas como «un Estado que no entiendo»',
+  () => {
+    const e = conRec([['Cuota de prueba', '01/11/2026', '', '', 'Cerrado: Incobrable (no sigue)', 'Prueba', '']]);
+    return (tipos(e, 'estado_desconocido').length === 0 && tipos(e, 'recordatorio').length === 0 &&
+            !(e.recordatorios || []).some(r => /Cuota de prueba/.test(r.que) && r.estado !== 'cerrado')) || JSON.stringify(e.alertas.map(a => a.tipo));
   }
 );
 caso(

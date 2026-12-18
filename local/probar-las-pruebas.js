@@ -125,7 +125,7 @@ const MUTACIONES = [
   ['un posible duplicado vuelve a decir que no entra en ninguna edición', CODIGO,
    "(/posible duplicad/i.test(f.edicion)\n        ?", "(false\n        ?"],
   ['el posible duplicado se avisa igual que un pago sin verificar', CODIGO,
-   "(/duplicad/i.test(p.verificado) ? ': posible pago duplicado, sin verificar' : ': hay un pago sin verificar')", "': hay un pago sin verificar'"],
+   "(/duplicad/i.test(p.verificado) ? ': posible pago duplicado, sin verificar' : ': falta confirmar su pago en el banco')", "': falta confirmar su pago en el banco'"],
   ['el sobrecupo vuelve a avisar en un curso que ya empezó', CODIGO,
    "if (ed.quedan < 0 && !empezo) {", "if (ed.quedan < 0) {"],
   ['el sobrecupo deja de avisar el mismo día', CODIGO,
@@ -378,6 +378,11 @@ const MUTACIONES = [
    'if (ed.abierta && !ed.esCurso && ed.cupo > 0 && ed.quedan === 0) {', 'if (ed.abierta && ed.cupo > 0 && ed.quedan === 0) {'],
   ['un taller lleno y Abierto deja de avisar', CODIGO,
    'if (ed.abierta && !ed.esCurso && ed.cupo > 0 && ed.quedan === 0) {', 'if (false) {'],
+  // «Cerrado: …» en un recordatorio (18/12).
+  ['la app vuelve a tomar «Cerrado» como Estado raro', CODIGO,
+   "/^hech|^cancel|^anul|^cerrad/.test(e) ? 'cerrado'", "/^hech|^cancel|^anul/.test(e) ? 'cerrado'"],
+  ['el mail vuelve a tomar «Cerrado» como Estado raro', AVISOS,
+   "  if (/^cerrad/.test(e)) return 'hecho';\n", ""],
   // Cupos y Plata más ordenados (17/12).
   ['los cursos lejanos vuelven a ir en tarjetas grandes', INDEX,
    "  var DIAS_CURSO_LEJOS = 21;", "  var DIAS_CURSO_LEJOS = 100000;"],

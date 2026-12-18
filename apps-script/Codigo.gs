@@ -1671,7 +1671,8 @@ function leerRecordatorios(filas, respuestas) {
       fecha: p ? new Date(Number(p[2]), Number(p[1]) - 1, Number(p[0])) : null,
       hora: String(f[2] || '').trim(), detalle: String(f[3] || '').trim(),
       // Lo que no se reconoce no es pendiente (14/12: «Agendado 2027…» salía en Tareas).
-      estado: !e || /^pend/.test(e) ? 'pendiente' : /^hech|^cancel|^anul/.test(e) ? 'cerrado'
+      // «Cerrado: Incobrable (…)» (17/12) también cierra: salía como Estado que no entiendo.
+      estado: !e || /^pend/.test(e) ? 'pendiente' : /^hech|^cancel|^anul|^cerrad/.test(e) ? 'cerrado'
             : /^deleg/.test(e) ? 'delegado' : 'desconocido',
       estadoTexto: String(f[4] || '').trim(),
       quien: String(f[5] || '').trim(),
@@ -2880,10 +2881,13 @@ function detectarAlertas(todasLasEdiciones, filas, usadas, hoy, duplicadas, espe
         // portada y ahí no se muestra plata.
         // «sin verificar — posible duplicado de la fila N» (formulario del curso,
         // 9/11): no es un pago más por confirmar, puede ser el mismo dos veces.
-        texto: p.nombre + (/duplicad/i.test(p.verificado) ? ': posible pago duplicado, sin verificar' : ': hay un pago sin verificar'),
+        // Leo, 18/12: veía en rojo «hay un pago sin verificar» y no entendía qué era.
+        // Dice qué falta y cómo se va.
+        texto: p.nombre + (/duplicad/i.test(p.verificado) ? ': posible pago duplicado, sin verificar' : ': falta confirmar su pago en el banco'),
         // Corto (14/11, Leo: «poné más corta la info de Mary»): la nota, la plata y dónde.
-        detalle: plata(p.enDuda) + ' que ya suman a lo cobrado. En la planilla: «' + p.verificado +
-                 '» (fila ' + p.fila + ' de ' + p.hoja + ').'
+        detalle: plata(p.enDuda) + ' que ya suman a lo cobrado. En la planilla dice «' + p.verificado +
+                 '» (columna «pago verificado», fila ' + p.fila + ' de ' + p.hoja + '). Cuando se vea en el banco, ' +
+                 'se cambia por «Verificado» y el aviso se va.'
       });
     });
   });

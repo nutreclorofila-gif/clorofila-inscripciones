@@ -2271,7 +2271,7 @@
     var habla = ('conPlata' in a) ? a.conPlata : /\$/.test((a.texto || '') + ' ' + (a.detalle || ''));
     if (!habla) return aviso(a);
     return '<div class="aviso ' + a.nivel + '"><div class="q">' + esc(a.texto) + '</div>' +
-      '<div class="p">Los números están en Alertas.</div></div>';
+      '<div class="p">El monto y qué hacer, en Alertas.</div></div>';
   }
 
   /* ---------- eventos ---------- */

@@ -96,6 +96,9 @@ caso('un Estado que no se reconoce no es pendiente: el resumen lo lista aparte, 
     const m = r.mails[0] || {};
     return (r.mails.length === 1 && /^Estados que no reconozco \(2\)/.test(m.asunto) && /«Agendado 2027» \(fila 2/.test(m.cuerpo) &&
             /«Quizás»/.test(m.cuerpo) && !/Lo que está pendiente/.test(m.cuerpo)) || JSON.stringify(r.mails); });
+caso('un recordatorio «Cerrado: …» no es pendiente ni Estado raro',
+  '18/12: «Cerrado: Incobrable (…)» de una cuota se listaba como Estado que no se reconoce',
+  () => A.queAvisar([H], a10, {}, [HR, R('Cuota de prueba', '05/11/2026', 'Cerrado: Incobrable')]).mails.length === 0 || 'avisó');
 caso('con pendientes y Estados raros, el resumen trae las dos cosas',
   'lo raro no puede tapar lo pendiente ni al revés',
   () => { const r = A.queAvisar([H, V('Ana Prueba', '05/11/2026'), V('Beto Prueba', '05/11/2026', 'Agendado')], a10, { visto: { 'ana prueba|curso de cocina — prueba': true } });
