@@ -706,8 +706,10 @@ console.log('\n--- Solapa Grupos (Eventos y empresas) ---');
   // 17/12: los grupos del curso que empiezan en más de tres semanas van juntos al
   // final, un renglón cada uno; el que empieza pronto sigue con su tarjeta.
   corridos++;
-  const cursoUI = cargarUI(Object.assign({}, conGrupos, { ediciones: ediciones.concat([
-    Object.assign({}, molde, { id: 'ed-cl1', esCurso: true, anotados: 1, cupo: 14, quedan: 13, subtitulo: 'Curso Lejos Uno', edicion: 'Curso Lejos Uno', inicio: enDias(60).toISOString(), fecha: enDias(60).toISOString(), vigente: true }),
+  const cursoUI = cargarUI(Object.assign({}, conGrupos, {
+    espera: [{ edicion: 'Curso Lejos Uno', nombre: 'Ya Adentro Prueba', yaAnotado: true }, { edicion: 'Curso Lejos Uno', nombre: 'Sigue Afuera Prueba', yaAnotado: false }],
+    ediciones: ediciones.concat([
+    Object.assign({}, molde, { id: 'ed-cl1', esCurso: true, restricciones: [{ nombre: 'Rita Renglon', texto: 'Sin maní de prueba' }], anotados: 1, cupo: 14, quedan: 13, subtitulo: 'Curso Lejos Uno', edicion: 'Curso Lejos Uno', inicio: enDias(60).toISOString(), fecha: enDias(60).toISOString(), vigente: true }),
     Object.assign({}, molde, { id: 'ed-cl2', esCurso: true, anotados: 0, cupo: 14, quedan: 14, subtitulo: 'Curso Lejos Dos', edicion: 'Curso Lejos Dos', inicio: enDias(40).toISOString(), fecha: enDias(40).toISOString(), vigente: true }),
     Object.assign({}, molde, { id: 'ed-cp', esCurso: true, anotados: 5, cupo: 14, quedan: 9, subtitulo: 'Curso Pronto', edicion: 'Curso Pronto', inicio: enDias(7).toISOString(), fecha: enDias(7).toISOString(), vigente: true })]) }));
   const vcl = cursoUI.vistaCupos(), q = (t) => vcl.indexOf(t);
@@ -720,6 +722,11 @@ console.log('\n--- Solapa Grupos (Eventos y empresas) ---');
       && /Todavía no se anotó nadie|data-copiar="ed-cl1"/.test(vcl2.slice(vcl2.indexOf('Curso Lejos Uno')))) {
     console.log('  ok    los cursos que empiezan en más de tres semanas van juntos al final, un renglón cada uno, por fecha, y se abren al tocarlos');
   } else { fallas++; console.log('  FALLA los cursos lejanos en Cupos: ' + [q('Curso Pronto'), q('Grupo Sin Fecha'), secc, q('Curso Lejos Dos'), q('Curso Lejos Uno'), renglones.length].join(', ')); }
+  corridos++;
+  const tramoUno = vcl2.slice(vcl2.indexOf('Curso Lejos Uno'));
+  if (/Sin maní de prueba/.test(vcl.slice(secc)) && /Sigue Afuera Prueba/.test(tramoUno) && !/Ya Adentro Prueba/.test(vcl2)) {
+    console.log('  ok    el renglón del curso muestra su restricción sin abrirlo, y al abrirlo lista solo a quien sigue esperando');
+  } else { fallas++; console.log('  FALLA la restricción o la espera en el renglón del curso: ' + tramoUno.replace(/<[^>]+>/g, ' ').slice(0, 300)); }
   corridos++;
   const fuera = ['Grupo Propuesta', 'Grupo Descartado', 'Grupo Cancelado', 'Grupo Cobrado'].filter(t => pc(t) !== -1);
   if (!fuera.length) console.log('  ok    propuestas, descartados, cancelados y cobrados no van en Cupos');
