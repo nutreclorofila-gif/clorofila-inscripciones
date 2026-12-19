@@ -2980,10 +2980,12 @@ function detectarAlertas(todasLasEdiciones, filas, usadas, hoy, duplicadas, espe
     var n = ed.anotados;
     alertas.push({
       nivel: 'alta', tipo: 'cancelada_con_gente', edicion: ed.edicion,
-      texto: ed.edicion + ': está cancelado y tiene ' + n + (n === 1 ? ' persona anotada' : ' personas anotadas') +
-             ' — falta pasarla' + (n === 1 ? '' : 's') + ' a otro grupo',
-      detalle: 'En el Panel (fila ' + ed.filaPanel + ') dice «' + ed.estado + '». ' +
-               'Hasta que cada una esté en su grupo nuevo, lo que pagó no se ve en Plata.'
+      // Inscripciones, 19/12: que no parezca un error; la alumna está eligiendo grupo.
+      texto: ed.edicion + ' (cancelado): ' + n + (n === 1 ? ' persona esperando' : ' personas esperando') +
+             ' elegir su grupo nuevo',
+      detalle: 'En el Panel (fila ' + ed.filaPanel + ') dice «' + ed.estado + '». Cuando elija' + (n === 1 ? '' : 'n') +
+               ' y se pase' + (n === 1 ? '' : 'n') + ' a la planilla del grupo nuevo, el aviso se va solo. ' +
+               'Hasta entonces, lo que pagó no se ve en Plata.'
     });
   });
 

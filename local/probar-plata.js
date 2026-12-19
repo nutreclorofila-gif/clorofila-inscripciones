@@ -319,7 +319,7 @@ caso(
     const sin = armar(ED, 14, [], null, 'Cancelado 19/12');
     const al = tipos(con, 'cancelada_con_gente');
     return (con.ediciones[0].vigente === false && tipos(con, 'estado_raro').length === 0 && al.length === 1 &&
-            al[0].nivel === 'alta' && /1 persona anotada/.test(al[0].texto) &&
+            al[0].nivel === 'alta' && /1 persona esperando elegir su grupo nuevo/.test(al[0].texto) &&
             tipos(sin, 'cancelada_con_gente').length === 0 && tipos(sin, 'estado_raro').length === 0)
       || JSON.stringify(con.alertas.map(a => a.tipo + ':' + a.texto)) + ' vigente=' + con.ediciones[0].vigente;
   }
