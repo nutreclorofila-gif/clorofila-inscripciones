@@ -311,6 +311,20 @@ caso(
   }
 );
 caso(
+  'un grupo «Cancelado …» sale de lo vigente, no es Estado raro y avisa si le queda gente',
+  '19/12: el curso de febrero se canceló (todo a marzo); la app decía «no entiendo el Estado» y seguía mostrando el grupo',
+  () => {
+    const ED = 'Curso de cocina — Febrero 2030 (Miércoles 10-12h)';
+    const con = armar(ED, 14, [T('A', '4800')], null, 'Cancelado 19/12 (todo a marzo)');
+    const sin = armar(ED, 14, [], null, 'Cancelado 19/12');
+    const al = tipos(con, 'cancelada_con_gente');
+    return (con.ediciones[0].vigente === false && tipos(con, 'estado_raro').length === 0 && al.length === 1 &&
+            al[0].nivel === 'alta' && /1 persona anotada/.test(al[0].texto) &&
+            tipos(sin, 'cancelada_con_gente').length === 0 && tipos(sin, 'estado_raro').length === 0)
+      || JSON.stringify(con.alertas.map(a => a.tipo + ':' + a.texto)) + ' vigente=' + con.ediciones[0].vigente;
+  }
+);
+caso(
   'lo de ediciones que YA PASARON va aparte',
   'si se mezclara, el número de "lo que viene" estaría inflado con plata vieja',
   () => {

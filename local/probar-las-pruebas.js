@@ -380,6 +380,12 @@ const MUTACIONES = [
    'if (ed.abierta && !ed.esCurso && ed.cupo > 0 && ed.quedan === 0) {', 'if (ed.abierta && ed.cupo > 0 && ed.quedan === 0) {'],
   ['un taller lleno y Abierto deja de avisar', CODIGO,
    'if (ed.abierta && !ed.esCurso && ed.cupo > 0 && ed.quedan === 0) {', 'if (false) {'],
+  ['un grupo cancelado con gente vuelve a quedar vigente', CODIGO,
+   "vigente: !cancelada && estaVigente(", "vigente: estaVigente("],
+  ['«Cancelado» vuelve a ser un Estado raro', CODIGO,
+   "!/^(abiert|cerrad|cancel|anul)/i.test(estado)", "!/^(abiert|cerrad)/i.test(estado)"],
+  ['un grupo cancelado con gente ya no avisa', CODIGO,
+   "    if (!ed.cancelada || !ed.anotados) return;\n", "    return;\n"],
   ['«Vence en abril 2027» vuelve a quedar sin fecha', CODIGO,
    "vence: vence ? fechaDeInscripcion(vence[1]) : venceEnMes(obs),", "vence: vence ? fechaDeInscripcion(vence[1]) : null,"],
   // «Cerrado: …» en un recordatorio (18/12).

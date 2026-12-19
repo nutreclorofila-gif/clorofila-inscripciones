@@ -2117,6 +2117,9 @@ function leerEdicionesDelPanel(valores, formulas, hoy) {
     // "Abierta" también: la edición es femenino y escribirlo así es lo natural.
     // Con /^abierto/ quedaba todo como cerrado sin que nada lo dijera.
     var abierta = /^abiert[oa]/i.test(estado);
+    // «Cancelado 19/12 (…)» (Leo, 19/12: el curso de febrero no se hace, todo a
+    // marzo). No es un Estado raro ni sigue vigente aunque tenga gente anotada.
+    var cancelada = /^(cancel|anul)/i.test(estado);
     var partes = edicion.split('—');
     var fecha = fechaDeEdicion(edicion);
     var inicio = inicioDeEdicion(edicion);
@@ -2140,7 +2143,8 @@ function leerEdicionesDelPanel(valores, formulas, hoy) {
       ocupacion: cupo > 0 ? Math.min(anotados / cupo, 1) : 0,
       estado: estado,
       abierta: abierta,
-      estadoRaro: !!estado && !/^(abiert|cerrad)/i.test(estado),
+      cancelada: cancelada,
+      estadoRaro: !!estado && !/^(abiert|cerrad|cancel|anul)/i.test(estado),
       // fecha es hasta cuándo sigue vigente (en el curso, el último día del mes);
       // inicio es cuándo empieza, que es lo que sirve para ordenar y para el
       // "en N días". fechaEsMes: el nombre solo dice el mes, no el día.
@@ -2149,7 +2153,7 @@ function leerEdicionesDelPanel(valores, formulas, hoy) {
       fechaEsMes: !!(inicio && inicio.esMes),
       // Cerrada y sin nadie anotado: no se hace (Leo, 19/10, por pastas del 29/10:
       // «¿por qué aparece?»). No va entre lo que viene ni suma al cupo de arriba.
-      vigente: estaVigente(edicion, abierta, hoy) && (abierta || anotados > 0),
+      vigente: !cancelada && estaVigente(edicion, abierta, hoy) && (abierta || anotados > 0),
       esCurso: /curso de cocina/i.test(edicion),
       regla: analisis.regla || null,
       motivoFormula: analisis.motivo || '',
@@ -2965,6 +2969,21 @@ function detectarAlertas(todasLasEdiciones, filas, usadas, hoy, duplicadas, espe
       detalle: 'Fila ' + ed.filaPanel + ' del Panel. La fecha tiene que ir como 18/09/2026, con el ' +
                'año de cuatro cifras y un día que exista. Sin fecha, la edición solo aparece mientras ' +
                'esté marcada Abierto, y no muestra cuánto falta.'
+    });
+  });
+
+  // f-octies-b) Una edición cancelada que todavía no pasó y tiene gente anotada:
+  //             hay que pasarla a otro grupo (19/12, curso de febrero → marzo).
+  todasLasEdiciones.forEach(function (ed) {
+    if (!ed.cancelada || !ed.anotados) return;
+    if (ed.fecha && new Date(ed.fecha) < new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())) return;
+    var n = ed.anotados;
+    alertas.push({
+      nivel: 'alta', tipo: 'cancelada_con_gente', edicion: ed.edicion,
+      texto: ed.edicion + ': está cancelado y tiene ' + n + (n === 1 ? ' persona anotada' : ' personas anotadas') +
+             ' — falta pasarla' + (n === 1 ? '' : 's') + ' a otro grupo',
+      detalle: 'En el Panel (fila ' + ed.filaPanel + ') dice «' + ed.estado + '». ' +
+               'Hasta que cada una esté en su grupo nuevo, lo que pagó no se ve en Plata.'
     });
   });
 
