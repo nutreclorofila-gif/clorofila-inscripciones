@@ -10,3 +10,4 @@ node_modules/
 .clasp.json
 .clasprc.json
 local/chequeo-vivo.js
+local/ultima-corrida-larga.txt
