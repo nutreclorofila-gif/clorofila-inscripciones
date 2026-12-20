@@ -8,6 +8,40 @@ Fuente: `apps-script/Codigo.gs` y `avisos/Avisos.gs`. Los avisos por mail leen l
 
 ---
 
+## Reglas rápidas (las columnas que pidió Inscripciones, 20/12)
+
+Se compara el comienzo del texto, sin distinguir mayúsculas. Después del valor podés agregar fecha o motivo.
+
+**«Inscriptos …», columna I «pago verificado»**
+- Vacía, o empieza con «Verificado»: el pago se da por bueno. Ej.: «Verificado 19/12 (Leo)».
+- Empieza con «Sin verificar», «Pendiente», «No verificado», «Falta verificar», «Dudoso», «Revisar» o «Rechazado» (en realidad, cualquier cosa que empiece con «No»): el pago queda en duda y sale el aviso rojo «falta confirmar su pago en el banco». Si además dice «duplicado» en cualquier parte, el aviso es de posible pago duplicado.
+- Empieza con «Completo», «Saldado» o «Dado por completo» (solo curso): se da por saldada aunque haya pagado menos.
+- Empieza con «Incobrable» (solo curso): lo que falta sale de las cuentas. Ej.: «Incobrable (no sigue, 17/12)».
+- No uses: «No se reclama» (empieza con «No» y se lee como pago en duda) ni «OK», «Sí» o «Transferencia» (no hacen daño, pero tampoco dicen nada: usá «Verificado»).
+- La columna J de estas pestañas es «fecha inscripción»: es una fecha, no lleva desplegable.
+
+**«Pagos en cuotas», columna I «Estado»**
+- Empieza con «Pagada» (o «Pagado»): la cuota se cobró.
+- Empieza con «Pendiente»: la cuota está por cobrar.
+- «Anulada»: no cuenta ni como pagada ni como pendiente.
+
+**«Pagos en cuotas», columna J «Observaciones»** (de acá sale el vencimiento)
+- Contiene «Vence el 15/04/2027» (o «Vence 15/04/2027»): vence ese día.
+- Contiene «Vence en abril 2027» o «Vence en abril / mayo 2027»: vence el 1.º del (primer) mes.
+- Una cuota Pendiente sin ninguna de esas dos formas se cuenta como ya vencida. El resto del texto es libre.
+
+**«Gift Cards», columna H «Estado»**
+- «Pendiente»: entró la compra y el pago no se confirmó.
+- «Sin usar» (o «Libre»): pagada y por usar.
+- «Canjeada» (o «Usada»): ya se usó.
+- «Anulada» (o «Cancelada», «Devuelta»): no cuenta.
+
+**«Gift Cards», columnas I «Usada por» y J «Fecha de uso»**
+- Texto libre: el nombre como figura en Inscriptos, y la fecha dd/mm/aaaa.
+- Si cualquiera de las dos tiene algo escrito, la app da la tarjeta por canjeada aunque el Estado diga otra cosa. Dejalas vacías mientras no se use.
+
+---
+
 ## Pestaña «Panel», columna F «Estado» (una fila por edición)
 
 | Escribí | Qué hace la app |
