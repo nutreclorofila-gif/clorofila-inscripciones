@@ -599,9 +599,12 @@ caso(
   'formulario del curso, 9/11: «sin verificar — posible duplicado de la fila N» puede ser el mismo pago dos veces',
   () => {
     const e = armar('Taller de pastas — 12/11/2026', 12, [{nombre:'Doble',monto:'2600',verificado:'sin verificar — posible duplicado de la fila 3'},
-      {nombre:'Simple',monto:'2600',verificado:'sin verificar'}]);
+      {nombre:'Simple',monto:'2600',verificado:'sin verificar'},
+      {nombre:'Tik',monto:'2600',verificado:'Pendiente de aprobación'},
+      {nombre:'Rech',monto:'2600',verificado:'Rechazada en Tikzet'}]);
     const t = tipos(e, 'sin_verificar').map(a => a.texto).join(' | ');
-    return (/Doble: posible pago duplicado, sin verificar/.test(t) && /Simple: falta confirmar su pago en el banco/.test(t)) || t;
+    return (/Doble: posible pago duplicado, sin verificar/.test(t) && /Simple: falta confirmar su pago en el banco/.test(t) &&
+            /Tik: falta aprobar su inscripción en Tikzet/.test(t) && /Rech: su inscripción figura rechazada/.test(t)) || t;
   }
 );
 caso(

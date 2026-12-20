@@ -13,12 +13,15 @@ Fuente: `apps-script/Codigo.gs` y `avisos/Avisos.gs`. Los avisos por mail leen l
 Se compara el comienzo del texto, sin distinguir mayúsculas. Después del valor podés agregar fecha o motivo.
 
 **«Inscriptos …», columna I «pago verificado»**
-- Vacía, o empieza con «Verificado»: el pago se da por bueno. Ej.: «Verificado 19/12 (Leo)».
+- Vacía, o empieza con «Verificado»: el pago se da por bueno y no sale ningún aviso. Ej.: «Verificado (Leo 19/12: «entró»)». Es lo que se escribe cuando Leo dice «entró».
+- «Pendiente de aprobación» (lo escribe el Check): el pago queda en duda (chip «Revisar», sigue sumando al cobrado) y sale el aviso rojo «falta aprobar su inscripción en Tikzet». Se va cuando se cambia por «Verificado».
+- «Rechazada en Tikzet» (lo escribe el Check): igual, en duda, con el aviso rojo «su inscripción figura rechazada — revisar». Si la persona no sigue, marcá «Baja …» en la Edición (K).
 - Empieza con «Sin verificar», «Pendiente», «No verificado», «Falta verificar», «Dudoso», «Revisar» o «Rechazado» (en realidad, cualquier cosa que empiece con «No»): el pago queda en duda y sale el aviso rojo «falta confirmar su pago en el banco». Si además dice «duplicado» en cualquier parte, el aviso es de posible pago duplicado.
 - Empieza con «Completo», «Saldado» o «Dado por completo» (solo curso): se da por saldada aunque haya pagado menos.
 - Empieza con «Incobrable» (solo curso): lo que falta sale de las cuentas. Ej.: «Incobrable (no sigue, 17/12)».
 - No uses: «No se reclama» (empieza con «No» y se lee como pago en duda) ni «OK», «Sí» o «Transferencia» (no hacen daño, pero tampoco dicen nada: usá «Verificado»).
-- La columna J de estas pestañas es «fecha inscripción»: es una fecha, no lleva desplegable.
+- La columna J de estas pestañas es «fecha inscripción»: no tiene estados, es libre (la app la usa como fecha, dd/mm/aaaa).
+- Desplegables: no van (Inscripciones, 20/12). La validación de Sheets compara el texto entero y acá siempre se agrega detalle después del valor.
 
 **«Pagos en cuotas», columna I «Estado»**
 - Empieza con «Pagada» (o «Pagado»): la cuota se cobró.

@@ -2907,7 +2907,12 @@ function detectarAlertas(todasLasEdiciones, filas, usadas, hoy, duplicadas, espe
         // 9/11): no es un pago más por confirmar, puede ser el mismo dos veces.
         // Leo, 18/12: veía en rojo «hay un pago sin verificar» y no entendía qué era.
         // Dice qué falta y cómo se va.
-        texto: p.nombre + (/duplicad/i.test(p.verificado) ? ': posible pago duplicado, sin verificar' : ': falta confirmar su pago en el banco'),
+        // «Pendiente de aprobación» y «Rechazada en Tikzet» los escribe el Check (20/12):
+        // el cartel dice qué falta en cada caso.
+        texto: p.nombre + (/duplicad/i.test(p.verificado) ? ': posible pago duplicado, sin verificar'
+          : /^rechazad/i.test(String(p.verificado).trim()) ? ': su inscripción figura rechazada — revisar'
+          : /aprobaci|tikzet/i.test(p.verificado) ? ': falta aprobar su inscripción en Tikzet'
+          : ': falta confirmar su pago en el banco'),
         // Corto (14/11, Leo: «poné más corta la info de Mary»): la nota, la plata y dónde.
         detalle: plata(p.enDuda) + ' que ya suman a lo cobrado. En la planilla dice «' + p.verificado +
                  '» (columna «pago verificado», fila ' + p.fila + ' de ' + p.hoja + '). Cuando se vea en el banco, ' +
