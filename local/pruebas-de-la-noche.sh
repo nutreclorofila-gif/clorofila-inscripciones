@@ -16,7 +16,9 @@ RES=$?
 # Las mutaciones restauran cada archivo; si algo quedó cambiado, se vuelve atrás.
 git checkout -- apps-script avisos web 2>/dev/null
 RESUMEN=$(grep -E "mutaciones detectadas" "$SALIDA" | tail -1)
-if [ $RES -ne 0 ]; then
+# También avisa si hay mutaciones que ya no calzan (el código cambió y esa parte
+# quedó sin probar), aunque el programa termine bien.
+if [ $RES -ne 0 ] || grep -q "NO LA DETECTA\|no pude aplicarla" "$SALIDA"; then
   python3 "$HECHOS" agregar "App" "Pruebas de la noche con problemas: $RESUMEN (detalle en local/ultima-corrida-larga.txt)" >/dev/null
 fi
 exit 0

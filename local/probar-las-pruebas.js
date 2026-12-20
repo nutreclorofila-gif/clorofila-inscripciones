@@ -125,7 +125,7 @@ const MUTACIONES = [
   ['un posible duplicado vuelve a decir que no entra en ninguna edición', CODIGO,
    "(/posible duplicad/i.test(f.edicion)\n        ?", "(false\n        ?"],
   ['el posible duplicado se avisa igual que un pago sin verificar', CODIGO,
-   "(/duplicad/i.test(p.verificado) ? ': posible pago duplicado, sin verificar' : ': falta confirmar su pago en el banco')", "': falta confirmar su pago en el banco'"],
+   "(/duplicad/i.test(p.verificado) ? ': posible pago duplicado, sin verificar'\n          : /^rechazad/", "(false ? ''\n          : /^rechazad"],
   ['el sobrecupo vuelve a avisar en un curso que ya empezó', CODIGO,
    "if (ed.quedan < 0 && !empezo) {", "if (ed.quedan < 0) {"],
   ['el sobrecupo deja de avisar el mismo día', CODIGO,
@@ -852,7 +852,7 @@ const MUTACIONES = [
   ['el mail vuelve a contar «No pagó» como Estado raro', AVISOS,
    "^sin pago|^no pag|^no inscript/.test(e)) return 'no_vino';", "^sin pago|^no inscript/.test(e)) return 'no_vino';"],
   ['una fila «NO ASISTEN» vuelve a avisar que no entra', CODIGO,
-   "'Gift card', 'No asiste'];", "'Gift card'];"],
+   "'Gift card', 'No asiste',\n", "'Gift card',\n"],
   // Fila marcada «Sin pago, no inscripta» (14/12).
   ['la marca «no inscripta» vuelve a avisar sin grupo', CODIGO,
    "      if (esNoInscripta(f)) return;\n", ""],
