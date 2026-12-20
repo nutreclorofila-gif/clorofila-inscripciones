@@ -2999,8 +2999,9 @@ function detectarAlertas(todasLasEdiciones, filas, usadas, hoy, duplicadas, espe
     if (ed.fecha && !estaVigente(ed.edicion, ed.abierta, hoy)) return;
     alertas.push({
       nivel: 'media', tipo: 'estado_raro', edicion: ed.edicion,
-      texto: 'Fila ' + ed.filaPanel + ' del Panel: no entiendo el Estado "' + ed.estado + '"',
-      detalle: 'Tiene que decir Abierto o Cerrado. Mientras tanto "' + ed.edicion + '" figura como cerrada.'
+      texto: 'Revisar: el Estado de «' + ed.edicion + '» en el Panel («' + ed.estado + '»)',
+      detalle: 'Fila ' + ed.filaPanel + ' del Panel. Tiene que empezar con Abierto, Cerrado o Cancelado. ' +
+               'Mientras tanto figura como cerrada.'
     });
   });
 
@@ -3212,7 +3213,8 @@ function detectarAlertas(todasLasEdiciones, filas, usadas, hoy, duplicadas, espe
     if (v.estado === 'desconocido') {
       alertas.push({
         nivel: 'media', tipo: 'estado_desconocido', edicion: v.edicion,
-        texto: v.nombre + ': no entiendo el Estado de su visita',
+        // 20/12 (Leo, mejoras): un Estado desconocido es un «Revisar» que dice quién y qué.
+        texto: 'Revisar: el Estado de la visita de ' + v.nombre + ' («' + v.estadoTexto + '»)',
         detalle: 'Dice «' + v.estadoTexto + '» y no la cuento como pendiente. Usá Pendiente, Pagó, No vino o Cancelado. ' + donde
       });
       return;
@@ -3265,7 +3267,7 @@ function detectarAlertas(todasLasEdiciones, filas, usadas, hoy, duplicadas, espe
     if (r.estado === 'desconocido') {
       alertas.push({
         nivel: 'media', tipo: 'estado_desconocido', edicion: '',
-        texto: 'Un recordatorio con un Estado que no entiendo',
+        texto: 'Revisar: el Estado del recordatorio «' + (r.que.length > 60 ? r.que.slice(0, 57) + '…' : r.que) + '»',
         detalle: '«' + r.que + '» dice «' + r.estadoTexto + '» y no lo cuento como pendiente. ' +
                  'Usá Pendiente, Hecho, Delegado o Cancelado. En la pestaña "Recordatorios", fila ' + r.fila + '.'
       });

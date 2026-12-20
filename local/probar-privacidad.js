@@ -43,6 +43,45 @@ for (const t of tablas) {
     }
   }
 }
+// Los nombres del día, de la app en vivo (18/12: un apellido de una alumna
+// nueva se coló en un comentario y el fixture, de noviembre, no lo tenía).
+// Sin conexión se sigue con el fixture y se avisa.
+let vivos = 0;
+try {
+  const pin = fs.readFileSync(path.join(__dirname, 'pin.txt'), 'utf8').trim();
+  const url = fs.readFileSync(path.join(base, 'web', 'index.html'), 'utf8').match(/URL_API = "([^"]+)"/)[1];
+  const crudo = execFileSync('curl', ['-sL', '--max-time', '60', url + '?formato=json&pin=' + encodeURIComponent(pin)],
+    { stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 }).toString();
+  const est = JSON.parse(crudo).estado;
+  const sumar = n => { n = String(n || '').trim(); if (/\bPRUEBA\b/.test(n)) return;
+    const pal = n.split(/\s+/);
+    if (pal.length >= 2 && pal.length <= 5 && n.length <= 50) { nombres.add(n.toLowerCase()); vivos++; } };
+  (est.ediciones || []).forEach(e => (e.personas || []).forEach(p => sumar(p.nombre)));
+  (est.espera || []).forEach(x => sumar(x.nombre));
+} catch (e) {
+  console.log('  (no pude bajar los nombres del día: se cruza solo con el fixture)');
+}
+
+// Apellidos sueltos: la palabra después del nombre, de 5 letras o más, que no
+// sea una palabra común. Se compara palabra entera y sin tildes.
+const sinTilde = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const COMUNES = new Set(['maria', 'fernanda', 'cristina', 'gabriela', 'alejandra', 'victoria', 'carolina',
+  'paula', 'laura', 'andrea', 'natalia', 'sofia', 'lucia', 'florencia', 'valentina', 'camila', 'agustina',
+  'martinez', 'rodriguez', 'gonzalez', 'fernandez', 'garcia', 'perez', 'lopez', 'sanchez', 'gomez', 'diaz',
+  'silva', 'pereira', 'santos', 'campos', 'flores', 'torres', 'castro', 'ramos', 'rosas', 'vidal', 'blanco',
+  'moreno', 'romero', 'suarez', 'alvarez', 'nunez', 'cabrera', 'molina', 'medina', 'sosa', 'acosta', 'nieves',
+  'mendez', 'pablo', 'juan', 'jose', 'carlos', 'daniel', 'martin', 'andres',
+  // Lo que se anota junto al nombre en la planilla y no es un apellido.
+  'prueba', 'inscripta', 'inscripto', 'familia', 'grupo', 'empresa', 'mama', 'papa', 'hermana', 'hermano',
+  'taller', 'invitado', 'invitada', 'acompanante', 'favor', 'amiga', 'amigo', 'pareja', 'regalo']);
+const apellidos = new Set();
+for (const n of nombres) {
+  sinTilde(n).split(/\s+/).slice(1).forEach(w => {
+    w = w.replace(/[^a-zñ'-]/g, '');
+    if (w.length >= 5 && !COMUNES.has(w)) apellidos.add(w);
+  });
+}
+
 if (!nombres.size || !celulares.size) {
   console.log('FALLA: el fixture no trae nombres o celulares; el cruce no probaría nada');
   process.exit(1);
@@ -55,6 +94,8 @@ function revisar(donde, texto) {
     const digitos = linea.replace(/\D/g, '');
     const tipos = [];
     for (const n of nombres) if (bajo.includes(n)) { tipos.push('nombre completo'); break; }
+    const palabrasLinea = new Set(sinTilde(linea).split(/[^a-zñ'-]+/));
+    for (const ap of apellidos) if (palabrasLinea.has(ap)) { tipos.push('apellido'); break; }
     for (const m of mails) if (bajo.includes(m)) { tipos.push('mail'); break; }
     for (const c of celulares) if (digitos.includes(c)) { tipos.push('celular'); break; }
     if (tipos.length) hallados.push(donde + ':' + (i + 1) + '  ' + tipos.join(' + '));
@@ -73,7 +114,8 @@ try {
 }
 
 console.log('  cruzados ' + archivos.length + ' archivos contra ' + nombres.size + ' nombres, ' +
-  mails.size + ' mails y ' + celulares.size + ' celulares reales');
+  mails.size + ' mails y ' + celulares.size + ' celulares reales (' +
+  apellidos.size + ' apellidos; ' + vivos + ' nombres del día)');
 if (hallados.length) {
   console.log('\nFALLA: datos de personas reales en lo que se publica:');
   hallados.forEach(h => console.log('  ' + h));

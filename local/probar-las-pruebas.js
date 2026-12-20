@@ -839,7 +839,7 @@ const MUTACIONES = [
   ['la app cuenta un recordatorio con Estado raro como pendiente', CODIGO,
    ": /^deleg/.test(e) ? 'delegado' : 'desconocido',", ": /^deleg/.test(e) ? 'delegado' : 'pendiente',"],
   ['la app calla el Estado raro de una visita', CODIGO,
-   "        texto: v.nombre + ': no entiendo el Estado de su visita',", "        texto: '',"],
+   "        texto: 'Revisar: el Estado de la visita de ' + v.nombre + ' («' + v.estadoTexto + '»)',", "        texto: '',"],
   // «No pagó» en una visita y «NO ASISTEN» en la Edición (17/12).
   ['la app vuelve a avisar una visita «No pagó» como Estado raro', CODIGO,
    "^sin pago|^no pag|^no inscript/.test(e) ? 'no_vino'", "^sin pago|^no inscript/.test(e) ? 'no_vino'"],

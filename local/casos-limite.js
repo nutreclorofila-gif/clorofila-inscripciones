@@ -353,7 +353,7 @@ caso(
   'la app lo toma como cerrado: hay que saberlo',
   () => {
     const a = conEstado('Lleno').alertas.filter(x => x.tipo === 'estado_raro');
-    return a.length === 1 && /Lleno/.test(a[0].texto) && /fila 2 del Panel/i.test(a[0].texto) ? true
+    return a.length === 1 && /Lleno/.test(a[0].texto) && /^Revisar/.test(a[0].texto) && /fila 2 del Panel/i.test(a[0].detalle) ? true
       : 'alertas: ' + JSON.stringify(a);
   }
 );
