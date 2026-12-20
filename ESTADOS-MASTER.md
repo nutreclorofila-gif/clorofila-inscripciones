@@ -50,6 +50,9 @@ La edición de una fila que no coincide con ninguna del Panel genera un aviso, s
 | Anulado | Ídem. |
 | Gift card | Ídem. |
 | No asiste | Ídem (pagó y avisó que no viene). |
+| PASADA a Marzo 2027 f14 (fecha) | Ídem (la persona se pasó a otro grupo; la fila vieja queda como rastro). |
+| CRÉDITO PARA FEBRERO (motivo) | Ídem (no vino y usa la entrada en otra fecha). |
+| NO VINO (motivo) | Ídem (no vino, con o sin pago). |
 | No inscripta (o No inscripto) | Marca de alguien que no se inscribió. La palabra se busca en cualquier parte de la Edición o del horario, no solo al comienzo. No da aviso ni va a «fuera de cupo». |
 | PRUEBA | Fila de prueba. Se busca en cualquier parte de la Edición, en mayúsculas. No da aviso ni va a «fuera de cupo». |
 | (posible duplicado) | Lo escribe el formulario del curso. Da el aviso «posible inscripción duplicada, no cuenta en el cupo». |

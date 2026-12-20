@@ -468,6 +468,9 @@ caso(
         fila({nombre:'Ceci Espera', monto:'2600', edicion:'EN ESPERA: taller del 27/10 solo si queda lugar'}),
         fila({nombre:'Dora Baja', monto:'2600', edicion:'Baja 17/10 (devolución) — era Taller de prueba — 20/10/2026'}),
         fila({nombre:'Eli NoVa', monto:'2600', edicion:'NO ASISTEN (cerrado, decisión de Leo) — Taller de prueba — 20/10/2026'}),
+        fila({nombre:'Fede Pasada', monto:'2600', edicion:'PASADA a Marzo f9 (19/12) — Taller de prueba — 20/10/2026'}),
+        fila({nombre:'Gise Credito', monto:'2600', edicion:'CRÉDITO PARA FEBRERO (avisó) — Taller de prueba — 20/10/2026'}),
+        fila({nombre:'Hugo NoVino', monto:'', edicion:'NO VINO (sin pago) — Taller de prueba — 20/10/2026'}),
         fila({nombre:'Beto Doble', monto:'2600', edicion:'Taller de prueba — 20/10/2026 (posible duplicado)'})] },
       extras: {}, generadoEn: HOY.toISOString()
     }, HOY);

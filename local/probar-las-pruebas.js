@@ -380,6 +380,8 @@ const MUTACIONES = [
    'if (ed.abierta && !ed.esCurso && ed.cupo > 0 && ed.quedan === 0) {', 'if (ed.abierta && ed.cupo > 0 && ed.quedan === 0) {'],
   ['un taller lleno y Abierto deja de avisar', CODIGO,
    'if (ed.abierta && !ed.esCurso && ed.cupo > 0 && ed.quedan === 0) {', 'if (false) {'],
+  ['«PASADA a…», «CRÉDITO…» y «NO VINO…» vuelven a ser filas sueltas', CODIGO,
+   ",\n  'Pasada', 'Pasado', 'Crédito', 'Credito', 'No vino'];", "];"],
   ['un grupo cancelado con gente vuelve a quedar vigente', CODIGO,
    "vigente: !cancelada && estaVigente(", "vigente: estaVigente("],
   ['«Cancelado» vuelve a ser un Estado raro', CODIGO,

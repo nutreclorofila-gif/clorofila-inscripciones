@@ -135,7 +135,10 @@ var MAX_LARGO_RESPUESTA = 1000;
 // «En espera»: pagó otra fecha y entra solo si queda lugar (14/11); no ocupa cupo.
 // «Baja …»: se fue (con o sin devolución); salía como fila suelta (17/11, una baja del pan del 1/12).
 // «NO ASISTEN …»: pagó y avisó que no viene, cerrado por Leo (17/12); salía como fila suelta.
-var PREFIJOS_INTENCIONALES = ['Reubicado', 'Lista de espera', 'En espera', 'Baja', 'Cancelado', 'Anulado', 'Gift card', 'No asiste'];
+// «PASADA a Marzo 2027 f14 …», «CRÉDITO PARA FEBRERO …», «NO VINO …» (19-20/12):
+// marcas de Inscripciones que salían como «no entra en ninguna edición».
+var PREFIJOS_INTENCIONALES = ['Reubicado', 'Lista de espera', 'En espera', 'Baja', 'Cancelado', 'Anulado', 'Gift card', 'No asiste',
+  'Pasada', 'Pasado', 'Crédito', 'Credito', 'No vino'];
 
 
 /* ======================================================================
