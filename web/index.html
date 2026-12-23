@@ -80,22 +80,22 @@
   .refrescar[disabled] { opacity: 0.5; }
 
   /* --- solapas --- */
-  /* Siete solapas desde que está Tareas (2/12). En un celular de 375 px ya no entran
-     todas: la tira se desplaza hacia el costado (y la solapa tocada se centra). */
-  nav { display: flex; gap: 3px; margin: 12px 0 16px; overflow-x: auto; scrollbar-width: none; }
-  nav::-webkit-scrollbar { display: none; }
+  /* 22/12 (Leo: «iba a buscar los regalos y no los encontré»): la tira se cortaba y la
+     última solapa quedaba afuera. Ocho en dos renglones: todas a la vista, sin deslizar. */
+  nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 12px 0 16px; }
   .solapa {
     flex: 1 0 auto; border: none; background: var(--crema); color: var(--texto);
-    border-radius: 999px; padding: 9px 5px; font: inherit; font-size: 13px; cursor: pointer;
+    border-radius: 12px; padding: 9px 2px; font: inherit; font-size: 13.5px; cursor: pointer; white-space: nowrap;
     min-height: 44px;
   }
   .solapa[aria-selected="true"] { background: var(--verde); color: var(--fondo); font-weight: 600; }
   .globo {
-    display: inline-block; min-width: 19px; margin-left: 6px; padding: 0 5px;
+    display: inline-block; min-width: 18px; margin-left: 4px; padding: 0 4px; box-sizing: border-box;
     /* var(--papel) y no blanco: en modo oscuro el rojo es claro y el blanco encima daba 2,5 de contraste. */
     border-radius: 999px; background: var(--rojo); color: var(--papel);
     font-size: 12px; font-weight: 700; line-height: 19px; text-align: center;
   }
+  .globo.suave { background: var(--dorado); }
   .solapa[aria-selected="true"] .globo { background: var(--fondo); color: var(--verde); }
 
   /* --- tarjeta de edición --- */
@@ -235,6 +235,14 @@
   .tarea-grupo { margin: 14px 2px 6px; font-size: 13px; font-weight: 700; color: var(--texto); }
   .ag-error { color: var(--tenue); font-size: 12px; padding: 4px 0 6px; }
   /* Próximas fechas de Inicio: un renglón por fecha, se toca para abrirla en Cupos. */
+  .ag-mas { display: block; width: 100%; text-align: left; font: inherit; font-size: 14px; font-weight: 600; color: var(--verde);
+    background: none; border: none; border-top: 1px solid var(--linea); padding: 12px 0 4px; min-height: 44px; cursor: pointer; }
+  .gente-grupo { border-bottom: 1px solid var(--linea); }
+  .gente-grupo > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--texto); font-size: 15px; font-weight: 500; }
+  .gente-grupo > summary b { flex: none; font-size: 14px; font-weight: 600; color: var(--tenue); }
+  .gente-grupo > summary small { display: block; font-size: 12px; font-weight: 400; color: var(--tenue); }
+  .gente-grupo[open] { padding-bottom: 8px; }
+  .gente-grupo .persona { padding-left: 12px; }
   .prox { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; font: inherit;
           color: var(--texto); background: var(--papel); border: 1px solid var(--linea); border-radius: 12px;
           padding: 10px 12px; margin-bottom: 6px; min-height: 48px; cursor: pointer; }
@@ -884,8 +892,11 @@
   }
 
   function pintarSolapas() {
-    var altas = DATOS.resumen.alertasAltas;
-    var total = DATOS.resumen.alertasTotal;
+    // El globo cuenta lo que se ve en Alertas. Los recordatorios ya cuentan en Tareas:
+    // sumados acá, decía 6 y adentro había 2 (22/12).
+    var avisos = DATOS.alertas.filter(function (a) { return !esRecordatorio(a) && !esDelegado(a) && !esRespondido(a); });
+    var total = avisos.length;
+    var altas = avisos.some(function (a) { return a.nivel === 'alta'; });
     // El cuarto valor: si el globo va en rojo. En Alertas, cuando hay altas; en Tareas,
     // cuando hay algo atrasado. Si no, dorado.
     var defs = [
@@ -893,20 +904,17 @@
       ['tareas', 'Tareas', cantidadDeTareas(), hayTareasAtrasadas()],
       ['cupos', 'Cupos', 0, false],
       ['plata', 'Plata', 0, false],
-      ['gente', 'Gente', 0, false],
+      ['regalos', 'Regalos', regalosPorConfirmar().length, false],
       ['grupos', 'Grupos', 0, false],
+      ['gente', 'Gente', 0, false],
       ['alertas', 'Alertas', total, !!altas]
     ];
     document.getElementById('solapas').innerHTML = defs.map(function (d) {
       return '<button class="solapa" role="tab" data-solapa="' + d[0] + '" aria-selected="' +
         (SOLAPA === d[0]) + '">' + d[1] +
-        (d[2] ? '<span class="globo"' + (d[3] ? '' : ' style="background:var(--dorado)"') + '>' + d[2] + '</span>' : '') +
+        (d[2] ? '<span class="globo' + (d[3] ? '' : ' suave') + '">' + d[2] + '</span>' : '') +
         '</button>';
     }).join('');
-    // La tira se rehace entera y vuelve al principio: con siete solapas la tocada
-    // puede quedar fuera de la pantalla. (block: nearest para no mover la página.)
-    var elegida = document.querySelector('.solapa[aria-selected="true"]');
-    if (elegida && elegida.scrollIntoView) elegida.scrollIntoView({ inline: 'center', block: 'nearest' });
   }
 
   /**
@@ -993,6 +1001,7 @@
     else if (SOLAPA === 'cupos') p.innerHTML = viejo + vistaCupos();
     else if (SOLAPA === 'plata') p.innerHTML = viejo + vistaPlata();
     else if (SOLAPA === 'grupos') p.innerHTML = viejo + vistaGrupos();
+    else if (SOLAPA === 'regalos') p.innerHTML = viejo + vistaRegalos();
     else if (SOLAPA === 'gente') {
       // Si Gente ya está en pantalla, el buscador NO se rehace: solo el cartel
       // y la lista, filtrada con lo que haya escrito. Desde que lo guardado se
@@ -1003,7 +1012,7 @@
       var b = document.getElementById('buscador');
       if (!b) {
         p.innerHTML = '<div id="cartelGente"></div><input class="buscador" id="buscador" type="search" ' +
-          'autocomplete="off" placeholder="Buscar por nombre, mail o celular"><div id="listaGente"></div>';
+          'autocomplete="off" placeholder="Buscar a alguien: nombre, mail o celular"><div id="listaGente"></div>';
         b = document.getElementById('buscador');
         var lista = document.getElementById('listaGente');
         b.addEventListener('input', function () { lista.innerHTML = vistaGente(b.value); });
@@ -1029,7 +1038,9 @@
     var urgentes = DATOS.alertas.filter(function (a) { return a.nivel === 'alta' && !esCargada(a); });
     // Orden (Leo, 8/12: «ordená la app»): primero el día, después lo urgente y las
     // tareas; quién se anotó va junto a las fechas, que es de lo que habla.
-    var html = tarjetaAgenda() + urgentes.map(avisoSinPlata).join('') + renglonDeTareas() + avisoDeNovedades();
+    var html = tarjetaAgenda() + urgentes.map(avisoSinPlata).join('') +
+      // Si la agenda ya dice «y N más, en Tareas», el renglón la repetía.
+      (/class="ag-mas"/.test(tarjetaAgenda()) ? '' : renglonDeTareas()) + avisoDeNovedades();
     var prox = proximasFechas();
     html += '<div class="seccion">Próximas fechas</div>' + (prox.length
       ? prox.map(filaProxima).join('')
@@ -1069,6 +1080,7 @@
    * dibuja igual. Todo lo que viene de afuera pasa por esc() y sinMontos(): es
    * la portada y no lleva plata.
    */
+  var SIN_HORA_A_LA_VISTA = 4;
   function tarjetaAgenda() {
     var ag = DATOS.agenda || {};
     var est = DATOS.hoyEnElEstudio || {};
@@ -1087,14 +1099,14 @@
     (est.visitas || []).forEach(function (v) {
       var min = minutosDeHora(v.hora);
       if (min !== null && yaAnotados.some(function (x) { return x.min === min && mencionaA(x.t, v.nombre); })) return;
-      items.push({ todoElDia: false, min: min, hora: v.hora || '', fin: '',
+      items.push({ todoElDia: false, min: min, hora: v.hora || '', fin: '', visita: true,
                    t: 'Viene ' + (v.nombre || 'alguien') + (v.edicion ? ' · ' + v.edicion : '') });
     });
     (est.recordatoriosHoy || []).forEach(function (r) {
       items.push({ todoElDia: false, min: minutosDeHora(r.hora), hora: r.hora || '', fin: '', t: r.que || '' });
     });
     // Las tareas del To Do que vencen hoy no tienen hora: van al final.
-    todoDeHoy().forEach(function (t) {
+    ordenarToDo(todoDeHoy()).forEach(function (t) {
       items.push({ todoElDia: false, min: null, hora: '', fin: '', t: t.titulo });
     });
     items.forEach(function (x, i) { x.orden = i; });
@@ -1103,6 +1115,10 @@
       if (a.min !== b.min) return a.min === null ? 1 : b.min === null ? -1 : a.min - b.min;
       return a.orden - b.orden;
     });
+    // Diez tareas del To Do para hoy empujaban las próximas fechas a la segunda pantalla.
+    var sinHora = items.filter(function (x) { return !x.todoElDia && x.min === null && !x.visita; });
+    var ocultas = sinHora.length > SIN_HORA_A_LA_VISTA + 1 ? sinHora.slice(SIN_HORA_A_LA_VISTA) : [];
+    items = items.filter(function (x) { return ocultas.indexOf(x) === -1; });
     var primeraSinHora = -1;
     for (var k = 0; k < items.length; k++) {
       if (!items[k].todoElDia && items[k].min === null) { primeraSinHora = k; break; }
@@ -1114,6 +1130,7 @@
       return sep + '<div class="ag-fila"><span class="ag-hora">' + h + '</span>' +
              '<span class="ag-t">' + esc(sinMontos(x.t)) + '</span></div>';
     }).join('');
+    if (ocultas.length) cuerpo += '<button class="ag-mas" type="button" data-ir="tareas">y ' + ocultas.length + ' más para hoy, en Tareas ›</button>';
     // Con el calendario sin leer no se dice «nada agendado»: no se sabe.
     if (!items.length && !ag.error) cuerpo = '<div class="ag-nada">Nada agendado para hoy</div>';
     // Lo guardado en el teléfono puede ser de otro día (sin señal, hasta tres
@@ -1204,7 +1221,7 @@
     var cursosLejos = porFecha(vigentes.filter(esCursoLejano));
     vigentes = vigentes.filter(function (e) { return !esCursoLejano(e); });
     var filas = vigentes.map(function (e) { return { t: cuando(e.inicio || e.fecha), html: tarjeta(e) }; })
-      .concat(gruposEnCupos().map(function (g) { return { t: g.fecha ? fechaLocal(g.fecha).getTime() : Infinity, html: tarjetaGrupoEnCupos(g) }; }));
+      .concat(gruposEnCupos().filter(function (g) { return !grupoPaso(g); }).map(function (g) { return { t: g.fecha ? fechaLocal(g.fecha).getTime() : Infinity, html: tarjetaGrupoEnCupos(g) }; }));
     // Con la misma fecha va primero la edición (sort es estable).
     filas.sort(function (a, b) { return a.t === b.t ? 0 : (a.t < b.t ? -1 : 1); });
     html += filas.map(function (f) { return f.html; }).join('');
@@ -1213,20 +1230,15 @@
         '<div class="tarjeta">' + cursosLejos.map(renglonDeCurso).join('') + '</div>';
     }
 
-    // Leo, 24/10: «lo que no aparece son las gift cards». Estaban solo al final de
-    // Plata. Acá van quién y para qué, sin montos: Cupos es la portada.
-    var gifts = giftSinUsar();
-    var giftsPend = (DATOS.giftCards || []).filter(function (g) { return g.pendiente && !g.usada && !g.anulada; });
-    if (gifts.length || giftsPend.length) {
-      html += '<div class="seccion">Gift cards sin usar (' + gifts.length + ')</div>' +
-        gifts.map(function (g) {
-          return '<div class="persona"><div class="quien"><div class="nom">' + esc(g.nombre || '(sin nombre)') + '</div>' +
-            '<div class="sub">' + esc([g.actividad || '', g.deQuien ? 'se la regaló ' + g.deQuien : ''].filter(Boolean).join(' · ')) +
-            '</div></div></div>';
-        }).join('') +
-        (giftsPend.length ? '<div class="vacio">' + giftsPend.length + (giftsPend.length === 1
-          ? ' gift card espera que confirmes el pago' : ' gift cards esperan que confirmes el pago') + ' (en Plata).</div>' : '');
+    // Un grupo que ya pasó y falta cerrar quedaba primero, arriba de lo que viene.
+    var gruposPasados = gruposEnCupos().filter(grupoPaso);
+    if (gruposPasados.length) {
+      html += '<div class="seccion">Grupos que ya pasaron, falta cerrar (' + gruposPasados.length + ')</div>' + gruposPasados.map(tarjetaGrupoEnCupos).join('');
     }
+
+    // Leo, 24/10 y 22/12: los regalos no se encontraban. Tienen su solapa; acá, el camino.
+    var nRegalos = giftSinUsar().length;
+    if (nRegalos) html += '<button class="ver-cupos" type="button" data-ir="regalos">Regalos sin usar (' + nRegalos + ') ›</button>';
 
     if (pasadas.length) {
       html += '<details><summary>Ver las ' + pasadas.length + ' ediciones pasadas o cerradas</summary>' +
@@ -1252,6 +1264,46 @@
         sueltos.map(function (x, i) { return enEspera(x, 'esp-suelta-' + i); }).join('');
     }
     return html;
+  }
+
+  function grupoPaso(g) { return !!g.fecha && fechaLocal(g.fecha).getTime() < hoyAMedianoche().getTime(); }
+
+  /* ---------- regalos ---------- */
+  /**
+   * La solapa Regalos (Leo, 22/12: «iba a buscar la parte de los regalos y no lo
+   * encontré»). Para quién, qué, quién lo compró, el código y si la tarjeta salió.
+   * Sin importes: están en Plata. Los anulados no se muestran (casi todos son pruebas).
+   */
+  function regalosPorConfirmar() {
+    return (DATOS.giftCards || []).filter(function (g) { return g.pendiente && !g.usada && !g.anulada; });
+  }
+  function filaRegalo(g, chip) {
+    var datos = [g.codigo, g.comprada ? 'comprado el ' + g.comprada.slice(0, 5) : ''].filter(Boolean).join(' · ');
+    var porEnviar = g.enviada === false && !g.usada && !g.pendiente;
+    return '<div class="persona"><div class="quien"><div class="nom">' + esc(g.nombre || g.deQuien || '(sin nombre)') + '</div>' +
+      '<div class="sub">' + esc([g.actividad || '', g.nombre && g.deQuien ? 'regalo de ' + g.deQuien : ''].filter(Boolean).join(' · ')) + '</div>' +
+      (datos || porEnviar ? '<div class="sub">' + esc(datos) + (porEnviar ? (datos ? ' · ' : '') + '<span class="prox-marca">falta enviar la tarjeta</span>' : '') + '</div>' : '') +
+      '</div>' + (chip ? '<span class="chip ' + chip[1] + '">' + esc(chip[0]) + '</span>' : '') + '</div>';
+  }
+  /** Con su estado al costado, para cuando sale mezclado en el buscador de Gente. */
+  function filaRegaloConEstado(g) {
+    return filaRegalo(g, g.credito ? ['Crédito', 'parcial'] : g.usada ? ['Usado', 'cubierto']
+                       : g.pendiente ? ['Falta el pago', 'parcial'] : ['Sin usar', 'completo']);
+  }
+  function vistaRegalos() {
+    var todos = (DATOS.giftCards || []).filter(function (g) { return !g.anulada; });
+    if (!todos.length) return '<div class="vacio">No hay regalos cargados.</div>';
+    var fila = function (g) { return filaRegalo(g); };
+    var seccion = function (titulo, lista) {
+      return lista.length ? '<div class="seccion">' + titulo + ' (' + lista.length + ')</div>' + lista.map(fila).join('') : '';
+    };
+    var creditos = todos.filter(function (g) { return g.credito; });
+    var usados = todos.filter(function (g) { return g.usada && !g.credito; });
+    return (seccion('Sin usar', giftSinUsar()) || '<div class="seccion">Sin usar (0)</div><div class="vacio">Ninguno.</div>') +
+      seccion('Falta confirmar el pago', regalosPorConfirmar()) +
+      creditos.map(function (g) { return '<div class="seccion">Le queda crédito para ' + esc(g.credito) + '</div>' + fila(g); }).join('') +
+      (usados.length ? '<details><summary>Ya usados (' + usados.length + ') ▾</summary>' + usados.map(fila).join('') + '</details>' : '') +
+      '<button class="ver-cupos" type="button" data-ir="plata">Los importes están en Plata ›</button>';
   }
 
   /** Las gift cards cobradas que todavía no se usaron (ni pendientes de pago ni anuladas). */
@@ -1295,11 +1347,7 @@
         '</div>' +
       '</button>' +
       (abierta ? '<div class="detalle"><div class="grupo">' +
-        filasDelGrupo(g) +
-        pasoHtml(g.proximoPaso) +
-        (g.chat ? '<div class="contacto" style="padding-top:10px"><a href="' + esc(g.chat) + '" target="_blank" rel="noopener">Abrir el chat' +
-          (g.canal ? ' (' + esc(g.canal) + ')' : '') + '</a></div>' : '') +
-        '</div></div>' : '') +
+        detalleDelGrupo(g) + '</div></div>' : '') +
     '</div>';
   }
 
@@ -1458,8 +1506,8 @@
     // que está en pie (confirmado, hecho, auspicio); la charla va plegada. La Seña
     // de una propuesta es la que se le PIDIÓ, no una pagada: no la saca del plegado.
     var enCharla = abiertos;
-    var seccion = function (titulo, lista) {
-      return lista.length ? '<div class="seccion">' + titulo + ' (' + lista.length + ')</div>' + lista.map(tarjetaGrupo).join('') : '';
+    var seccion = function (titulo, lista, pintar) {
+      return lista.length ? '<div class="seccion">' + titulo + ' (' + lista.length + ')</div>' + lista.map(pintar || tarjetaGrupo).join('') : '';
     };
     var html = seccion('Confirmados', confirmados);
     propias.forEach(function (p) { if (p[2]) html += seccion(p[0], p[1]); });
@@ -1467,12 +1515,10 @@
     var plegados = [['Propuestas y consultas', enCharla]].concat(propias.filter(function (p) { return !p[2]; }));
     var nCharla = plegados.reduce(function (n, p) { return n + p[1].length; }, 0);
     html += '<details><summary>En conversación (' + nCharla + ')</summary>' +
-      (nCharla ? plegados.map(function (p) { return seccion(p[0], p[1]); }).join('') : '<div class="vacio">Ninguno por ahora.</div>') + '</details>';
+      (nCharla ? plegados.map(function (p) { return seccion(p[0], p[1], renglonGrupo); }).join('') : '<div class="vacio">Ninguno por ahora.</div>') + '</details>';
     html += '<details><summary>' + cerrados.map(function (c) { return c[0] + ' (' + c[1].length + ')'; }).join(' · ') + '</summary>' +
       (cerrados.some(function (c) { return c[1].length; })
-        ? cerrados.filter(function (c) { return c[1].length; }).map(function (c) {
-            return '<div class="seccion">' + c[0] + ' (' + c[1].length + ')</div>' + c[1].map(tarjetaGrupo).join('');
-          }).join('')
+        ? cerrados.map(function (c) { return seccion(c[0], c[1], renglonGrupo); }).join('')
         : '<div class="vacio">Ninguno por ahora.</div>') + '</details>';
     return html;
   }
@@ -1547,11 +1593,22 @@
       '<div class="cab"><div class="quien"><div class="nom">' + esc(e.grupo) + '</div>' +
         (e.tipo ? '<div class="sub">' + esc(e.tipo) + '</div>' : '') + '</div>' +
         '<span class="chip ev-' + (ESTADO_GRUPO[e.estado] ? e.estado : 'otro') + '">' + esc(rotulo) + '</span></div>' +
-      filasDelGrupo(e) +
-      pasoHtml(e.proximoPaso) +
+      detalleDelGrupo(e) + '</div></div>';
+  }
+  /** Los renglones, el próximo paso y el chat: lo comparten la tarjeta, el renglón y Cupos. */
+  function detalleDelGrupo(e) {
+    return filasDelGrupo(e) + pasoHtml(e.proximoPaso) +
       (e.chat ? '<div class="contacto" style="padding-top:10px"><a href="' + esc(e.chat) + '" target="_blank" rel="noopener">Abrir el chat' +
-        (e.canal ? ' (' + esc(e.canal) + ')' : '') + '</a></div>' : '') +
-    '</div></div>';
+        (e.canal ? ' (' + esc(e.canal) + ')' : '') + '</a></div>' : '');
+  }
+  /**
+   * Un grupo en charla o cerrado: un renglón que se abre al tocarlo. Eran 71 tarjetas
+   * enteras al abrir «En conversación» (22/12), imposible encontrar una.
+   */
+  function renglonGrupo(e) {
+    return '<details class="gente-grupo"><summary><span>' + esc(e.grupo) + '<small>' +
+      esc([sinParentesis(e.fechaTexto) || 'Sin fecha', ESTADO_GRUPO[e.estado] || e.estadoTexto || 'Sin estado'].join(' · ')) +
+      '</small></span><b>▾</b></summary><div class="grupo">' + detalleDelGrupo(e) + '</div></details>';
   }
 
   /**
@@ -1651,13 +1708,13 @@
             ? 'Sin importe cargado en la planilla.'
             : 'Cada una sin usar es un lugar que alguien va a ocupar.') + '</span></div>' +
         '</div></div>' +
-        sinUsar.map(function (g) {
+        (sinUsar.length ? '<details><summary>Ver el importe de cada uno ▾</summary>' : '') + sinUsar.map(function (g) {
           return '<div class="persona"><div class="quien">' +
             '<div class="nom">' + esc(g.nombre || '(sin nombre)') + '</div>' +
             '<div class="sub">' + esc([g.actividad || '', g.deQuien ? 'la compró ' + g.deQuien : '', g.estado]
               .filter(Boolean).join(' · ')) + '</div></div>' +
             '<span style="font-weight:600">' + (g.monto ? plata(g.monto) : '') + '</span></div>';
-        }).join('') +
+        }).join('') + (sinUsar.length ? '</details>' : '') +
         (pendGift.length
           ? '<div class="seccion">Gift cards pendientes de confirmar pago</div>' +
             pendGift.map(function (g) {
@@ -1740,17 +1797,37 @@
           '<span class="chip ' + x.p.estadoPago + '">' + esc(etiqueta) + '</span></div>' +
           (CONTACTOS[quien] ? contacto(x.p) : '');
     };
-    var html = '<div class="seccion">' + lista.length + ' de ' + todas.length + '</div>';
-    if (!lista.length) return html + '<div class="vacio">No hay nadie con eso.</div>';
-    // Sin buscar, arriba solo la gente de fechas que vienen; las que ya pasaron
-    // (eran 210 personas en una sola lista, 8/12) quedan plegadas. Al buscar, todo.
-    if (q) return html + lista.map(fila).join('');
-    var vienen = lista.filter(function (x) { return x.e.vigente; });
-    var pasadas = lista.filter(function (x) { return !x.e.vigente; });
-    html += vienen.length ? vienen.map(fila).join('') : '<div class="vacio">No hay nadie anotado en fechas que vienen.</div>';
-    if (pasadas.length) {
-      html += '<details id="gentePasada"' + (GENTE_PASADA_ABIERTA ? ' open' : '') + '><summary>De fechas que ya pasaron (' +
-        pasadas.length + ')</summary>' + pasadas.map(fila).join('') + '</details>';
+    if (q) {
+      // Busca en todo: quien entra acá busca a alguien, no una pestaña (22/12).
+      var regalos = (DATOS.giftCards || []).filter(function (g) { return !g.anulada && coincideBusqueda([g.nombre, g.deQuien, g.codigo].join(' '), '', q); });
+      var esperan = (DATOS.espera || []).filter(function (x) { return coincideBusqueda((x.nombre || '') + ' ' + (x.email || ''), x.celular, q); });
+      var grupos = (DATOS.eventos || []).filter(function (g) { return coincideBusqueda((g.grupo || '') + ' ' + (g.contacto || ''), '', q); });
+      var res = '';
+      if (lista.length) res += '<div class="seccion">Inscriptos (' + lista.length + ')</div>' + lista.map(fila).join('');
+      if (regalos.length) res += '<div class="seccion">Regalos (' + regalos.length + ')</div>' + regalos.map(filaRegaloConEstado).join('');
+      if (esperan.length) res += '<div class="seccion">Lista de espera (' + esperan.length + ')</div>' + esperan.map(function (x, i) { return enEspera(x, 'busca-espera-' + i); }).join('');
+      if (grupos.length) res += '<div class="seccion">Grupos y empresas (' + grupos.length + ')</div>' + grupos.map(function (g) {
+        return '<div class="persona"><div class="quien"><div class="nom">' + esc(g.grupo) + '</div><div class="sub">' +
+          esc(sinMontos([g.fechaTexto, g.contacto].filter(Boolean).join(' · '))) + '</div></div></div>'; }).join('');
+      return res || '<div class="vacio">No hay nadie con eso.</div>';
+    }
+    // Sin buscar: un renglón por taller o grupo, cerrado. La lista corrida de 228
+    // personas por orden alfabético era lo que se veía desordenado.
+    var porGrupo = function (eds) {
+      return eds.map(function (e) {
+        var suyos = todas.filter(function (x) { return x.e === e; });
+        if (!suyos.length) return '';
+        return '<details class="gente-grupo" data-gente="' + esc(e.id) + '"' + (GENTE_ABIERTA[e.id] ? ' open' : '') + '><summary><span>' +
+          esc(e.titulo + (e.subtitulo ? ' · ' + e.subtitulo : '')) + '</span><b>' + suyos.length + ' ▾</b></summary>' + suyos.map(fila).join('') + '</details>';
+      }).join('');
+    };
+    var vienen = porGrupo(porFecha(DATOS.ediciones.filter(function (e) { return e.vigente; })));
+    var pasadas = DATOS.ediciones.filter(function (e) { return !e.vigente; });
+    var nPas = todas.filter(function (x) { return !x.e.vigente; }).length;
+    var html = '<div class="seccion">Anotados en lo que viene</div>' + (vienen || '<div class="vacio">Todavía no hay nadie anotado.</div>');
+    if (nPas) {
+      html += '<details id="gentePasada"' + (GENTE_PASADA_ABIERTA ? ' open' : '') + '><summary>De fechas que ya pasaron (' + nPas + ') ▾</summary>' +
+        porGrupo(porFecha(pasadas).reverse()) + '</details>';
     }
     return html;
   }
@@ -1927,7 +2004,8 @@
     var titulo = sinMontos(x.titulo);
     var cuando = cuandoDeTarea(x.dia, x.hora);
     var partes = [];
-    if (cuando.texto) partes.push(esc(cuando.texto));
+    // Debajo del título «Hoy (10)» cada renglón repetía «hoy».
+    if (cuando.texto && !(x.enHoy && cuando.texto === 'hoy')) partes.push(esc(cuando.texto));
     if (x.importante) partes.push('<span class="imp">importante</span>');
     return '<div class="tarea"><div class="tarea-t"><span class="tarea-tt">' + esc(titulo) + '</span>' +
       (partes.length ? '<span class="tarea-d' + (cuando.ya ? ' ya' : '') + '">' + partes.join(' · ') + '</span>' : '') + '</div>' +
@@ -1955,11 +2033,14 @@
   }
 
   // Si Leo abrió «Más adelante», queda abierto aunque el panel se repinte (al tocar ✓).
+  /** Qué grupos de Gente están abiertos, para que no se cierren al repintar. */
+  var GENTE_ABIERTA = {};
   var TODO_RESTO_ABIERTO = false, GENTE_PASADA_ABIERTA = false, ALERTAS_PARA_HACER_ABIERTO = false;
   var TODO_ATRASADAS_ABIERTO = false, ATRASADAS_A_LA_VISTA = 5;
   document.addEventListener('toggle', function (ev) {
     if (ev.target && ev.target.id === 'todoAtrasadas') TODO_ATRASADAS_ABIERTO = ev.target.open;
     if (ev.target && ev.target.id === 'todoResto') TODO_RESTO_ABIERTO = ev.target.open;
+    if (ev.target && ev.target.dataset && ev.target.dataset.gente) GENTE_ABIERTA[ev.target.dataset.gente] = ev.target.open;
     if (ev.target && ev.target.id === 'gentePasada') GENTE_PASADA_ABIERTA = ev.target.open;
     if (ev.target && ev.target.id === 'alertasParaHacer') ALERTAS_PARA_HACER_ABIERTO = ev.target.open;
   }, true);
@@ -1976,7 +2057,7 @@
     } else {
       if (td.error) html += '<div class="tarea-mal">' + esc(td.error) + '</div>';
       var fila = function (t) {
-        return filaDeTarea({ tipo: 'todo', id: t.id, titulo: t.titulo, dia: t.vence, hora: '', importante: t.importance === 'high' });
+        return filaDeTarea({ tipo: 'todo', id: t.id, titulo: t.titulo, dia: t.vence, hora: '', importante: t.importance === 'high', enHoy: g.hoy.indexOf(t) !== -1 });
       };
       var g = gruposDelToDo(td.tareas);
       resto = td.tareas.filter(function (t) { return !esDelToDoParaAhora(t); });

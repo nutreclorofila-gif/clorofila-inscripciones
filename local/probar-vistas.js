@@ -538,17 +538,39 @@ console.log('\n--- La tarjeta abierta de Cupos ---');
       ['GC-923', 'Taller de tapeo', 'Ana Inventada', 'ana@ejemplo.com', '01/07/2026', 'Lía Inventada', '', 'Pendiente', '', '', '2600']]);
     probarEstado('Gift cards con una anulada', conAnulada);
     const uc = cargarUI(conAnulada), cu = uc.vistaCupos(), pl = seccion(uc.vistaPlata());
-    const secc = cu.slice(cu.indexOf('Gift cards sin usar'));
+    // 22/12: tienen su solapa, Regalos; en Cupos queda el botón que lleva ahí.
+    const secc = uc.vistaRegalos();
     const chc = (nombre, cond) => {
       corridos++;
       if (cond) console.log('  ok    ' + nombre);
       else { fallas++; console.log('  FALLA ' + nombre + '\n        Cupos: ' + secc.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 300)); }
     };
-    chc('en Cupos van las gift cards sin usar, con quién se la regaló y sin montos',
-      /Gift cards sin usar \(1\)/.test(cu) && /Olga Inventada/.test(secc) && /se la regaló Sara Inventada/.test(secc) && !/\$/.test(secc.slice(0, secc.indexOf('</div></div></div>') + 20)));
-    chc('la pendiente de pago se cuenta aparte, sin nombre', /1 gift card espera que confirmes el pago/.test(secc) && !/Lía Inventada/.test(cu));
+    const partes = secc.split('<div class="seccion">');
+    chc('en Regalos van los sin usar, con quién lo compró, el código, la fecha y sin montos',
+      /^Sin usar \(1\)/.test(partes[1]) && /Olga Inventada/.test(partes[1]) && /regalo de Sara Inventada/.test(partes[1]) &&
+      /GC-921 · comprado el 01\/07/.test(partes[1]) && !/\$/.test(secc));
+    chc('el que falta pagar va en su sección, y la solapa lo cuenta en el globo',
+      /^Falta confirmar el pago \(1\)/.test(partes[2]) && /Lía Inventada/.test(partes[2]) && uc.regalosPorConfirmar().length === 1 &&
+      /\['regalos', 'Regalos', regalosPorConfirmar\(\)\.length, false\]/.test(fs.readFileSync(path.join(base, 'apps-script', 'Index.html'), 'utf8')));
+    chc('en Cupos queda solo el camino a Regalos', /data-ir="regalos">Regalos sin usar \(1\)/.test(cu) && !/Olga Inventada/.test(cu));
+    chc('sin la columna «Tarjeta enviada» no se dice que falte', !/falta enviar/.test(secc));
+    // La columna está: una enviada, una sin enviar. Y un crédito que figura usado.
+    const conEnvio = conGift(HGC.concat(['Monto', 'Tarjeta enviada']), [
+      ['GC-931', 'Taller de tapeo', 'Sara Inventada', 'sara@ejemplo.com', '4/12/2026 12:40:20', 'Enviada Prueba', '', 'Libre', '', '', '1000', '04/12/2026 13:00'],
+      ['GC-932', 'Taller de tapeo', 'Sara Inventada', 'sara@ejemplo.com', '4/12/2026', 'Falta Prueba', '', 'Libre', '', '', '1000', ''],
+      ['GC-933', 'Taller de tapeo', 'Sara Inventada', 'sara@ejemplo.com', '4/12/2026', 'Credito Prueba', '', 'Usada', 'CRÉDITO PARA FEBRERO: motivo reservado', '20/11/2026', '1000', 'x'],
+      ['GC-934', 'Taller de tapeo', 'Sara Inventada', 'sara@ejemplo.com', '4/12/2026', 'Usada Prueba', '', 'Usada', 'Alguien', '20/11/2026', '1000', 'x']]);
+    const ue = cargarUI(conEnvio), re = ue.vistaRegalos();
+    const tramo = (n) => re.slice(re.indexOf(n), re.indexOf(n) + 330).split('class="persona"')[0];
+    chc('avisa la tarjeta que falta enviar, y no la enviada', /falta enviar la tarjeta/.test(tramo('Falta Prueba')) && !/falta enviar/.test(tramo('Enviada Prueba')));
+    chc('un crédito no queda entre los usados: se ve para qué mes, sin el motivo',
+      /Le queda crédito para febrero<\/div>/.test(re) && re.indexOf('Credito Prueba') < re.indexOf('<details>') && re.indexOf('Usada Prueba') > re.indexOf('<details>') &&
+      /Ya usados \(1\)/.test(re) && !/motivo reservado/.test(JSON.stringify(G.paraElTelefono(conEnvio).giftCards)));
+    const bus = ue.vistaGente('gc-932');
+    chc('el buscador de Gente encuentra un regalo por su código, con su estado', /Regalos \(1\)/.test(bus) && /Falta Prueba/.test(bus) && />Sin usar</.test(bus));
+    chc('y no trae los anulados', !/Nora Inventada/.test(uc.vistaGente('nora')) && /Regalos \(1\)/.test(uc.vistaGente('olga')));
     chc('la anulada no aparece ni cuenta, en Cupos ni en Plata',
-      !/Nora Inventada/.test(cu) && !/Nora Inventada/.test(pl) && conAnulada.resumen.giftSinUsar === 1 && /1 vendida en total/.test(pl) && pl.indexOf(uc.plata(5200)) === -1);
+      !/Nora Inventada/.test(cu + secc) && !/Nora Inventada/.test(pl) && conAnulada.resumen.giftSinUsar === 1 && /1 vendida en total/.test(pl) && pl.indexOf(uc.plata(5200)) === -1);
   }
 
   // Pendientes de pago (Estado «Pendiente»): no suman a lo cobrado ni a las sin
@@ -635,7 +657,7 @@ console.log('\n--- Solapa Grupos (Eventos y empresas) ---');
   } else { fallas++; console.log('  FALLA lo cobrado no quedó adentro del plegado'); }
   corridos++;
   const resumen = (plegado.match(/<summary>([^<]*)<\/summary>/) || [])[1] || '';
-  if (resumen === 'Cobrados (1) · Cancelados (1) · Descartados (2)' && plegado.indexOf('Descartado Uno') !== -1 && /ev-descartado">Descartado</.test(plegado) && plegado.indexOf('Descartado Dos') !== -1
+  if (resumen === 'Cobrados (1) · Cancelados (1) · Descartados (2)' && plegado.indexOf('Descartado Uno') !== -1 && / · Descartado<\/small>/.test(plegado) && plegado.indexOf('Descartado Dos') !== -1
       && h.slice(0, h.indexOf('<details>')).indexOf('Descartado') === -1) {
     console.log('  ok    lo descartado va plegado con su conteo, y no en propuestas ni consultas');
   } else { fallas++; console.log('  FALLA lo descartado: «' + resumen + '» / arriba del plegado: ' + (h.slice(0, h.indexOf('<details>')).indexOf('Descartado') !== -1)); }
@@ -699,9 +721,9 @@ console.log('\n--- Solapa Grupos (Eventos y empresas) ---');
   const c = uiC.vistaCupos();
   const pc = (t) => c.indexOf(t);
   corridos++;
-  if (pc('Grupo Realizado') !== -1 && pc('Grupo Realizado') < pc('Edicion Pronto') && pc('Edicion Pronto') < pc('Grupo Medio')
+  if (pc('Grupo Realizado') !== -1 && pc('Grupo Realizado') > pc('falta cerrar') && pc('Grupo Sin Fecha') < pc('falta cerrar') && pc('Edicion Pronto') < pc('Grupo Medio')
       && pc('Grupo Medio') < pc('Edicion Tarde') && pc('Edicion Tarde') < pc('Grupo Sin Fecha')) {
-    console.log('  ok    los grupos confirmados y realizados van entre las ediciones, por fecha; sin fecha, al final');
+    console.log('  ok    los grupos van entre las ediciones, por fecha, y los que ya pasaron abajo, en «falta cerrar»');
   } else { fallas++; console.log('  FALLA el orden en Cupos: ' + ['Grupo Realizado','Edicion Pronto','Grupo Medio','Edicion Tarde','Grupo Sin Fecha'].map(pc).join(', ')); }
   // 17/12: los grupos del curso que empiezan en más de tres semanas van juntos al
   // final, un renglón cada uno; el que empieza pronto sigue con su tarjeta.
@@ -764,9 +786,9 @@ console.log('\n--- Solapa Grupos (Eventos y empresas) ---');
   else { fallas++; console.log('  FALLA próximas fechas: esperaba 3, hay ' + nProx); }
   corridos++;
   const conGift = cargarUI(Object.assign({}, conGrupos, { giftCards: [{ nombre: 'Regalada Prueba', actividad: 'Tapeo', usada: false, pendiente: false }] }));
-  if (conGift.vistaInicio().indexOf('Regalada Prueba') === -1 && conGift.vistaCupos().indexOf('Regalada Prueba') !== -1
+  if (conGift.vistaInicio().indexOf('Regalada Prueba') === -1 && conGift.vistaCupos().indexOf('Regalada Prueba') === -1 && conGift.vistaRegalos().indexOf('Regalada Prueba') !== -1
       && !/class="pend"/.test(uiC.vistaCupos()) && !/class="pend"/.test(uiC.vistaInicio())) {
-    console.log('  ok    las gift cards no se repiten: están en Cupos y no en Inicio');
+    console.log('  ok    los regalos no se repiten: están en su solapa y no en Inicio ni en Cupos');
   } else { fallas++; console.log('  FALLA gift cards en la solapa equivocada'); }
   corridos++;
   const tg = c.slice(pc('Grupo Medio') - 400, pc('Edicion Tarde'));
@@ -822,7 +844,7 @@ console.log('\n--- Solapa Grupos (Eventos y empresas) ---');
   } else { fallas++; console.log('  FALLA los auspicios: ' + [iA, ha.indexOf('Auspicio Uno'), iP, ca.indexOf('Auspicio Uno')].join(',')); }
   corridos++;
   const iC = ha.indexOf('Contactadas (1)'), tC = ha.slice(ha.indexOf('Alianza Uno'), ha.indexOf('Alianza Uno') + 900);
-  if (iC !== -1 && iP < iC && iC < ha.indexOf('Alianza Uno') && ha.indexOf('Alianza Uno') < ha.indexOf('<summary>Cobrados') && /ev-contactada">Contactada</.test(ha)
+  if (iC !== -1 && iP < iC && iC < ha.indexOf('Alianza Uno') && ha.indexOf('Alianza Uno') < ha.indexOf('<summary>Cobrados') && / · Contactada<\/small>/.test(ha)
       && !/Saldo/.test(tC) && ca.indexOf('Alianza Uno') === -1) {
     console.log('  ok    las contactadas van plegadas en «En conversación», sin saldo, y no en Cupos');
   } else { fallas++; console.log('  FALLA las contactadas: ' + [iC, ha.indexOf('Alianza Uno'), iP, /Saldo/.test(tC)].join(',')); }
@@ -907,7 +929,7 @@ console.log('\n--- Solapa Grupos (Eventos y empresas) ---');
 console.log('\n--- Que las piezas estén conectadas ---');
 const fuente = fs.readFileSync(path.join(base, 'apps-script', 'Index.html'), 'utf8');
 [['el aviso de novedades se pinta en Inicio, después de la agenda, lo urgente y las tareas',
-  /var html = tarjetaAgenda\(\) \+ urgentes\.map\(avisoSinPlata\)\.join\(''\) \+ renglonDeTareas\(\) \+ avisoDeNovedades\(\);/],
+  /var html = tarjetaAgenda\(\) \+ urgentes\.map\(avisoSinPlata\)\.join\(''\) \+[\s\S]{0,140}\(\/class="ag-mas"\/\.test\(tarjetaAgenda\(\)\) \? '' : renglonDeTareas\(\)\) \+ avisoDeNovedades\(\);/],
  ['y Hoy no lo pinta dos veces', /SOLAPA === 'inicio'\) p\.innerHTML = viejo \+ vistaInicio\(\);/],
  ['y NO en Plata, que es donde están los montos', /SOLAPA === 'plata'\) p\.innerHTML = viejo \+ vistaPlata/],
  ['cada estado que llega del servidor pasa por recibirEstado', /recibirEstado\(/],
@@ -1310,7 +1332,7 @@ console.log('\n--- Tareas: recordatorios de la planilla y To Do ---');
     (() => { const h = ui.verEscrito('solapas'); return enOrden(h, ['>Hoy<', 'data-solapa="tareas"', 'data-solapa="cupos"']) || /data-solapa="inicio"[^>]*>Hoy<\/button><button[^>]*data-solapa="tareas"/.test(h); })(), ui.verEscrito('solapas'));
   const sinAtrasos = cargarUI(conTareas([rec(2, 'Mañana de prueba', diaMas(1))], { tareas: [] }));
   sinAtrasos.pintarSolapas();
-  chequear('sin nada atrasado el globo va en dorado', /Tareas<span class="globo" style="background:var\(--dorado\)">1</.test(sinAtrasos.verEscrito('solapas')), sinAtrasos.verEscrito('solapas'));
+  chequear('sin nada atrasado el globo va en dorado', /Tareas<span class="globo suave">1</.test(sinAtrasos.verEscrito('solapas')), sinAtrasos.verEscrito('solapas'));
   const nadaPendiente = cargarUI(conTareas([], { tareas: [] }));
   nadaPendiente.pintarSolapas();
   chequear('sin tareas no hay globo', !/Tareas<span/.test(nadaPendiente.verEscrito('solapas')) && /No hay recordatorios pendientes/.test(nadaPendiente.vistaTareas()), '');
@@ -1384,10 +1406,31 @@ console.log('\n--- Tareas: recordatorios de la planilla y To Do ---');
   chequear('en Gente, sin buscar, arriba la gente de fechas que vienen y las pasadas plegadas con su cuenta',
     pos(genteSin, 'Ana Prueba') !== -1 && pos(genteSin, 'Ana Prueba') < pos(genteSin, '<details id="gentePasada"') &&
     pos(genteSin, 'Beto Prueba') > pos(genteSin, '<details id="gentePasada"') && (genteSin.match(/Beto Prueba/g) || []).length === 1 &&
-    /De fechas que ya pasaron \(2\)<\/summary>[\s\S]*Beto Prueba[\s\S]*Ceci Prueba[\s\S]*<\/details>/.test(genteSin) && /3 de 3/.test(genteSin) &&
+    /De fechas que ya pasaron \(2\) ▾<\/summary>[\s\S]*Beto Prueba[\s\S]*Ceci Prueba[\s\S]*<\/details>/.test(genteSin) &&
+    /<details class="gente-grupo" data-gente="ev1"><summary><span>Taller · que viene<\/span><b>1 ▾/.test(genteSin) &&
     !/<details id="gentePasada" open/.test(genteSin), genteSin.replace(/<[^>]+>/g, ' '));
   chequear('al buscar en Gente aparecen también las de fechas pasadas, sin plegar',
-    /Beto Prueba/.test(genteBusca) && !/gentePasada/.test(genteBusca) && /1 de 3/.test(genteBusca), genteBusca.replace(/<[^>]+>/g, ' '));
+    /Beto Prueba/.test(genteBusca) && !/gentePasada/.test(genteBusca) && /Inscriptos \(1\)/.test(genteBusca) && !/Ana Prueba/.test(genteBusca), genteBusca.replace(/<[^>]+>/g, ' '));
+  // 22/12: el buscador de Gente busca en todo.
+  const uiTodo = cargarUI(Object.assign(JSON.parse(JSON.stringify(conGente)), {
+    espera: [{ nombre: 'Zoila Espera', quiere: 'tapeo', celular: '099000111' }],
+    eventos: [{ fila: 9, grupo: 'Zoila Empresa', contacto: 'Rosa', fechaTexto: 'marzo ($ 5.000)', estado: 'propuesta' }] }));
+  const zoila = uiTodo.vistaGente('zoila');
+  chequear('el buscador de Gente también encuentra lista de espera y grupos, sin montos',
+    /Lista de espera \(1\)/.test(zoila) && /Grupos y empresas \(1\)/.test(zoila) && !/\$/.test(zoila) && /No hay nadie con eso/.test(uiTodo.vistaGente('xyzxyz')), zoila);
+  chequear('el grupo que Leo abrió en Gente sigue abierto al repintar',
+    /ev\.target\.dataset\.gente\) GENTE_ABIERTA\[ev\.target\.dataset\.gente\] = ev\.target\.open;/.test(fuente) && /GENTE_ABIERTA\[e\.id\] \? ' open'/.test(fuente), '');
+  // Hoy: hasta cuatro tareas sin hora; el resto se cuenta y está en Tareas.
+  const hoyTx = (d => ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear())(new Date());
+  const tareasHoy = (n) => cargarUI(Object.assign(JSON.parse(JSON.stringify(base0)), { hoy: new Date().toISOString(), agenda: { eventos: [] }, hoyEnElEstudio: { visitas: [], recordatoriosHoy: [] },
+    todo: { tareas: Array.from({ length: n }, (_, i) => ({ id: 't' + i, titulo: 'Tarea nro ' + i, vence: hoyTx, importance: 'normal' })) } }));
+  const ag8 = tareasHoy(8).tarjetaAgenda(), ag5 = tareasHoy(5).tarjetaAgenda();
+  chequear('con ocho tareas para hoy, la agenda muestra cuatro y manda a Tareas por las otras; con cinco, todas',
+    (ag8.match(/Tarea nro/g) || []).length === 4 && /y 4 más para hoy, en Tareas/.test(ag8) && (ag5.match(/Tarea nro/g) || []).length === 5 && !/ag-mas/.test(ag5), ag8.replace(/<[^>]+>/g, ' '));
+  chequear('y ahí Hoy no repite el renglón de tareas pendientes',
+    !/class="ir-tareas"/.test(tareasHoy(8).vistaInicio()) && /class="ir-tareas"/.test(tareasHoy(5).vistaInicio()), '');
+  chequear('bajo «Hoy (n)» de Tareas no se repite «hoy» en cada renglón',
+    /Hoy \(5\)/.test(tareasHoy(5).vistaTareas()) && !/>hoy</.test(tareasHoy(5).vistaTareas()), '');
   chequear('«De fechas que ya pasaron» y «Para hacer» quedan abiertos si Leo los abrió',
     /if \(ev\.target && ev\.target\.id === 'gentePasada'\) GENTE_PASADA_ABIERTA = ev\.target\.open;/.test(fuente) &&
     /\(GENTE_PASADA_ABIERTA \? ' open' : ''\)/.test(fuente) &&

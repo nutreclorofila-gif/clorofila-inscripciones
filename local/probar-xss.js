@@ -115,6 +115,12 @@ caso('las tarjetas de Cupos se pintan abiertas, con su gente y su espera',
       'personas cerradas/abiertas: ' + cuantas(cuposCerrados) + '/' + cuantas(cuposAbiertos) + ', secciones de espera: ' + espera;
   }
 );
+caso('los regalos envenenados se pintan escapados en su solapa y en el buscador',
+  'la solapa Regalos (22/12) muestra lo mismo que se escribe a mano o entra por el formulario',
+  () => {
+    const r = ui.vistaRegalos();
+    return (/&lt;img/.test(r) && /regalo de &lt;img/.test(r) && !/<img/i.test(r) && !/<img/i.test(ui.vistaGente('img'))) || 'quedó: ' + r.slice(0, 200);
+  });
 caso('las gift cards envenenadas también se pintan en Plata',
   'si no aparecen, lo de abajo no dice nada del nombre ni de quién la compró',
   () => {

@@ -1824,6 +1824,7 @@ function leerSinMes(filas) {
 function leerGiftCards(filas) {
   var columnas = columnasDe(filas);
   var sinMonto = false;
+  var hayColumnaEnviada = columnas.some(function (c) { return /enviada/i.test(c); });
 
   var lista = porEncabezado(filas).map(function (o) {
     // El orden importa: cada columna se la lleva UN solo campo. Primero los que
@@ -1835,6 +1836,10 @@ function leerGiftCards(filas) {
     // Inscriptos)" contiene la palabra "usada", así que si la agarraba el campo
     // del estado, una gift card canjeada mostraba el nombre de quien la usó
     // como si fuera su estado — y seguía contando como sin usar.
+    var codigo  = marcar(campoConClave(o, ['código', 'codigo'], tomadas));
+    var compra  = marcar(campoConClave(o, ['fecha de compra', 'fecha compra'], tomadas));
+    var envio   = campoConClave(o, ['tarjeta enviada', 'enviada'], tomadas);
+    marcar(envio);
     var usadaPor = marcar(campoConClave(o, ['usada por', 'usado por', 'canjeada por', 'canjeado por'], tomadas));
     var fechaUso = marcar(campoConClave(o, ['fecha de uso', 'fecha uso', 'fecha de canje'], tomadas));
     var estado   = marcar(campoConClave(o, ['estado', 'situación', 'situacion', 'usada', 'usado', 'canjeada'], tomadas));
@@ -1858,7 +1863,16 @@ function leerGiftCards(filas) {
     // «sin usar» (24/10: 5 en vez de 4).
     var anulada = !usada && /^(anulad|cancelad|devuelt|reembols)/i.test(String(estado || '').trim());
 
+    // «CRÉDITO PARA FEBRERO: no vino…» en Usada por (22/12): figura usada, pero la
+    // clase se le debe. Al teléfono va solo el mes, no el motivo.
+    var credito = /^cr[eé]dito para\s+([a-záéíóúñ]+)/i.exec(String(usadaPor || '').trim());
+
     return {
+      codigo: /^GC-\d+$/i.test(String(codigo || '').trim()) ? String(codigo).trim().toUpperCase() : '',
+      comprada: fechaDeInscripcion(compra) || '',
+      // null: la planilla no tiene la columna, así que no se sabe. El texto queda acá.
+      enviada: hayColumnaEnviada ? !!String(envio.valor || '').trim() : null,
+      credito: credito ? credito[1].toLowerCase() : '',
       nombre: quien,
       deQuien: deQuien,
       email: correo,

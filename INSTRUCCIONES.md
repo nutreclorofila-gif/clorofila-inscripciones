@@ -102,12 +102,14 @@ una alerta alta en vez de dejar de mostrar ediciones en silencio.
 
 | Solapa | Qué hay |
 |---|---|
-| **Hoy** (por dentro sigue siendo `inicio`) | Arriba de todo, la **agenda del día** («Hoy, martes 1 de diciembre»): los eventos de todo el día de su Google Calendar y, por hora, los eventos con hora, las visitas que vienen a pagar hoy («Viene Fulana · edición»), los recordatorios de hoy y, al final y sin hora, las tareas del To Do que vencen hoy; sin montos. Bajo la agenda, un renglón chico «N tareas pendientes ›» que lleva a Tareas. Si el calendario no se pudo leer dice «No pude leer el calendario»; si no hay nada, «Nada agendado para hoy». Debajo, lo de siempre. La pantalla principal (Leo, 14/11: «una pantalla principal y Cupos que sea una pestaña, pero que en la principal esté lo más importante de cupos»). Solo lo importante: los avisos rojos (sin montos) y **Próximas fechas**: un renglón por taller, curso o grupo confirmado que todavía no empezó, de las próximas dos semanas (y al menos tres), con el día, cuántos anotados y cuántos lugares libres o «Lleno», y si hay restricciones o gente esperando con lugar. Al tocar un renglón se abre su tarjeta en Cupos. Abajo, «Ver todos los cupos». Las gift cards, lo pasado y lo anulado no van acá (Leo, 14/11: «no sé si tiene sentido verlo, sí ver cosas importantes»). |
+| **Hoy** (por dentro sigue siendo `inicio`) | Arriba de todo, la **agenda del día** («Hoy, martes 1 de diciembre»): los eventos de todo el día de su Google Calendar y, por hora, los eventos con hora, las visitas que vienen a pagar hoy («Viene Fulana · edición»), los recordatorios de hoy y, al final y sin hora, las tareas del To Do que vencen hoy; sin montos. De lo que no tiene hora se muestran cuatro y el resto se cuenta: «y 6 más para hoy, en Tareas ›» (22/12). Si entran todas, bajo la agenda va un renglón chico «N tareas pendientes ›» que lleva a Tareas. Si el calendario no se pudo leer dice «No pude leer el calendario»; si no hay nada, «Nada agendado para hoy». Debajo, lo de siempre. La pantalla principal (Leo, 14/11: «una pantalla principal y Cupos que sea una pestaña, pero que en la principal esté lo más importante de cupos»). Solo lo importante: los avisos rojos (sin montos) y **Próximas fechas**: un renglón por taller, curso o grupo confirmado que todavía no empezó, de las próximas dos semanas (y al menos tres), con el día, cuántos anotados y cuántos lugares libres o «Lleno», y si hay restricciones o gente esperando con lugar. Al tocar un renglón se abre su tarjeta en Cupos. Abajo, «Ver todos los cupos». Las gift cards, lo pasado y lo anulado no van acá (Leo, 14/11: «no sé si tiene sentido verlo, sí ver cosas importantes»). |
 | **Tareas** (segunda solapa, con globo de cantidad) | Lo que Leo tiene que hacer, con un **✓** de 48 px en cada renglón. Dos grupos: **«Tu To Do»** (la lista «Clorofila» de Microsoft To Do: importantes y vencidas primero, después por vencimiento) y **«Recordatorios de la planilla»** (los que siguen Pendiente: atrasados primero, el más viejo arriba; después por fecha y hora; sin fecha al final). Sin montos. Al tocar ✓ el renglón se va y abajo aparece «Hecho · Deshacer» durante 6 segundos: recién ahí se avisa al servidor; si toca Deshacer antes, no se mandó nada. Si el pedido ya salió, Deshacer manda «reabrir». Si el servidor dice que no, el renglón vuelve y se ve el error. Si el To Do no está conectado dice «El To Do todavía no está conectado». Los datos guardados de un servidor viejo dicen «Tocá Actualizar». Los recordatorios que Leo ya respondió desde la app no figuran: los hace Claude. |
 | **Cupos** | Una tarjeta por edición vigente (una que está **Cerrada y sin nadie anotado** no se hace: no aparece ni suma al cupo de arriba) con `anotados / cupo` en número grande, barra de ocupación, cobrado y cuántos deben. Se toca la tarjeta y se despliega la gente. Si hay gente esperando, el pie lo dice, y en verde *"esperando, y hay lugar"* cuando hay lugar libre. Quien está en la lista de espera pero ya se anotó en esa misma edición (mismo mail o mismo celular) no cuenta como que espera, ni acá ni en Alertas. Entre las ediciones, por fecha, los grupos privados confirmados de «Eventos y empresas» (ver *Grupos*), que no suman a ningún cupo. Abajo, las ediciones pasadas o cerradas, colapsadas, y la gente de la lista de espera que no se pudo atar a una fecha, con lo que escribió que quiere. |
 | **Plata** | Cobrado total de lo que viene, desglose por edición, lista de quién debe y cuánto, y el bloque de Tikzet. Incluye el curso que ya empezó y se sigue pagando en cuotas, aunque haya cerrado la inscripción: ahí figura solo quien está en la pestaña "Pagos en cuotas". |
-| **Gente** | Todos los inscriptos con buscador por nombre, mail o celular, y su estado de pago. |
-| **Alertas** | Solo lo que necesita que alguien haga algo: descuadres, sobrecupo, pagos incompletos, Tikzet sin cargar, y *"Hay 2 lugares en … y Fulana está esperando"* cuando se libera lugar en una edición abierta con gente en la lista de espera (un aviso por edición). Si no hay nada, no hay nada. |
+| **Regalos** (22/12, con globo si hay un pago por confirmar) | Los regalos (gift cards): sin usar, los que esperan que se confirme el pago, los que quedaron con crédito para otro mes y, plegados, los usados. Ver *Regalos*. |
+| **Grupos** | Los confirmados en su tarjeta; lo que está en conversación y lo cerrado, plegado y con un renglón por grupo que se abre al tocarlo. Ver *Grupos*. |
+| **Gente** | Un buscador por nombre, mail o celular que busca en todo: inscriptos (con su estado de pago), regalos (también por código), lista de espera y grupos. Sin buscar, un renglón por taller o grupo, que se abre al tocarlo; lo que ya pasó, plegado. |
+| **Alertas** (el globo cuenta lo que se ve ahí; los recordatorios se cuentan en Tareas) | Solo lo que necesita que alguien haga algo: descuadres, sobrecupo, pagos incompletos, Tikzet sin cargar, y *"Hay 2 lugares en … y Fulana está esperando"* cuando se libera lugar en una edición abierta con gente en la lista de espera (un aviso por edición). Si no hay nada, no hay nada. |
 
 Además:
 
@@ -123,7 +125,7 @@ Además:
 - **Copiar la lista de anotados** de una edición: título, cupo y solo los nombres (sin estado
   de pago ni montos), para pegarla en el grupo o mandarla a la cocina.
 - **Funciona sin señal**: guarda el último estado en el teléfono y lo muestra enseguida al
-  abrir, mientras busca lo nuevo, con un cartel en las siete solapas que dice de cuándo es y
+  abrir, mientras busca lo nuevo, con un cartel en las ocho solapas que dice de cuándo es y
   por qué no es lo de ahora. Lo guardado va junto al PIN con que se obtuvo, pero como el PIN
   también queda guardado, quien abra la app en el teléfono desbloqueado la ve: lo que protege
   es el bloqueo del teléfono y el botón **Salir** (ver *Lo que queda guardado en el teléfono*).
@@ -139,7 +141,7 @@ La app dice qué pasó y no toca el PIN, salvo que el servidor lo rechace:
 | Google contesta con su página de error (el 403 cuando se revoca el permiso) | "Google no mandó los datos (error 403). Puede que haya que volver a autorizar la app." |
 | El teléfono está sin señal | "El teléfono está sin señal." |
 | El pedido queda colgado | A los 8 segundos avisa que sigue esperando; a los 30 corta y lo dice. |
-| La página y el servidor quedaron de versiones distintas (se publicó uno solo, o el teléfono tiene la página vieja) | Un aviso en las siete solapas, sin montos: *"Cerrá la app y abrila de nuevo"* o *"Tocá Actualizar"*, y si sigue, que hay que volver a publicar. Ver *Desplegar cambios*. |
+| La página y el servidor quedaron de versiones distintas (se publicó uno solo, o el teléfono tiene la página vieja) | Un aviso en las ocho solapas, sin montos: *"Cerrá la app y abrila de nuevo"* o *"Tocá Actualizar"*, y si sigue, que hay que volver a publicar. Ver *Desplegar cambios*. |
 
 Si hay datos guardados, en todos los casos menos el primero se muestran esos datos con el
 motivo en el cartel amarillo. Lo prueba `local/probar-arranque.js`.
@@ -381,7 +383,7 @@ venció, y las cuotas que todavía no vencieron van aparte como **"Más adelante
 Son dos piezas y se publican en este orden: **primero el servidor, después la página.** La
 página nueva lee campos que agrega el servidor nuevo; al revés, si el servidor falla, en el
 teléfono queda una pantalla que espera datos que nadie le manda. Si igual quedan de versiones
-distintas, la app lo avisa en las siete solapas (*"Los datos vienen de una versión anterior
+distintas, la app lo avisa en las ocho solapas (*"Los datos vienen de una versión anterior
 de la app"* o *"Esta pantalla es más vieja que los datos"*): la marca es `FORMA_ESTADO` en
 `Codigo.gs` y `FORMA_ESPERADA` en `Index.html`, y se suben juntas, en 1, cada vez que el
 estado gana, pierde o cambia un campo que la página lee.
@@ -674,13 +676,16 @@ Avisa cuando una edición tiene más anotados que cupo (y «queda 1 lugar» cuan
 octubre en marcha con uno de más, «el cartel rojo no tiene sentido». La tarjeta sigue diciendo
 «15 de 14».
 
-## Gift cards en Cupos
+## Regalos
 
-Leo, 24/10: «lo que no aparece son las gift cards» (estaban solo al final de Plata). En Cupos,
-debajo de las actividades, va «Gift cards sin usar (n)»: a quién se la regalaron, para qué y
-quién se la regaló, sin montos (Cupos no lleva montos a la vista). No van en Inicio (14/11). Las pendientes de pago se cuentan en una
-línea, sin nombre; su detalle y los importes están en Plata. Una gift card con Estado
-«Anulada», «Cancelada», «Devuelta» o «Reembolsada» no se muestra ni se cuenta en ningún lado.
+Leo no encontró las gift cards dos veces (24/10 y 22/12): estaban abajo en Cupos y al final de
+Plata, y ninguna solapa decía «Regalos». Desde el 22/12 tienen la suya. Cada renglón dice para
+quién es, qué taller, quién lo compró, el código (GC-…) y el día de compra, sin montos: los
+importes siguen en Plata. En ámbar, «falta enviar la tarjeta» si la columna «Tarjeta enviada»
+de ese regalo está vacía. Si «Usada por» empieza con «CRÉDITO PARA FEBRERO», no va con los
+usados sino en «Le queda crédito para febrero». Al teléfono llega solo el mes, no el motivo ni
+el mail. En Cupos queda un botón que lleva a la solapa, y en Inicio no van (14/11). Una gift
+card con Estado «Anulada», «Cancelada», «Devuelta» o «Reembolsada» no se muestra ni se cuenta.
 
 ## Revisar lo que ve Leo
 
