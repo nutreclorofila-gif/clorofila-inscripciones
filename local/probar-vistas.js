@@ -1354,6 +1354,23 @@ console.log('\n--- Tareas: recordatorios de la planilla y To Do ---');
   chequear('«Tu To Do» va arriba de «Recordatorios de la planilla»', pos(vt, 'Tu To Do') !== -1 && pos(vt, 'Tu To Do') < pos(vt, 'Recordatorios de la planilla'), '');
   chequear('el To Do también tiene su ✓, y marca lo importante',
     (vt.match(/class="tilde"/g) || []).length === 7 && /data-tipo="todo" data-id="idnormal00001"/.test(vt) && /class="imp">importante</.test(vt), '');
+  // 22/12: importes sin el signo, el día inventado del curso y los ceros de Plata.
+  chequear('los importes sin signo también se sacan de los títulos',
+    uiT.sinMontos('Factura (tapeo 14/12, $27.600: seña 5.040 + saldo 22.560)') === 'Factura (tapeo 14/12, un monto: seña + saldo)' &&
+    uiT.sinMontos('Cuota de 4.800 y total: 12.200,50') === 'Cuota y total', uiT.sinMontos('Factura (tapeo 14/12, $27.600: seña 5.040 + saldo 22.560)') + ' / ' + uiT.sinMontos('Cuota de 4.800 y total: 12.200,50'));
+  chequear('y lo que no es plata queda igual', ['1.200 folletos', 'pagar el 12/12', 'cuota 2 de 3', 'Factura 2027', 'cuota 1.º de marzo'].every(x => uiT.sinMontos(x) === x), '');
+  const curso = { id: 'c1', titulo: 'Curso', subtitulo: 'Marzo (Jueves)', edicion: 'Curso — Marzo', cupo: 14, anotados: 4, quedan: 10, restricciones: [], abierta: true };
+  const enMarzo = new Date(2099, 2, 1).getTime();
+  const conMes = uiT.filaProxima({ t: enMarzo, e: Object.assign({ fechaEsMes: true }, curso) }), conDia = uiT.filaProxima({ t: enMarzo, e: curso });
+  chequear('en Próximas fechas, el curso que solo dice el mes muestra «marzo» y no un día', /class="prox-dia">marzo</.test(conMes) && !/1\/3/.test(conMes) && /class="prox-dia">dom 1\/3</.test(conDia), conMes);
+  chequear('y si ese mes empieza hoy no dice «HOY»', !/HOY| ya"/.test(uiT.filaProxima({ t: hoy0.getTime(), e: Object.assign({ fechaEsMes: true }, curso) })), '');
+  const sinDeuda = JSON.parse(JSON.stringify(base0));
+  sinDeuda.ediciones.forEach(e => { e.pendientes = []; e.saldo = 0; });
+  Object.assign(sinDeuda.resumen, { saldo: 0, pendientes: 0 });
+  Object.assign(sinDeuda.tikzet, { entradas: 0, recaudado: 0, sinMonto: 0, porEdicion: [] });
+  const plSin = cargarUI(sinDeuda).vistaPlata();
+  chequear('sin deudas, Plata lo dice una sola vez; y sin entradas de Tikzet va un renglón, no una tarjeta en cero',
+    /Sin saldos pendientes/.test(plSin) && !/Falta que paguen|Está todo cobrado|con algo pendiente/.test(plSin) && /Sin entradas en lo que viene/.test(plSin) && !/Todas con su monto/.test(plSin), plSin.replace(/<[^>]+>/g, ' ').slice(0, 300));
   const alMover = uiT.opcionesDeDia('idvencida0001', 'Con <b> & "comillas"');
   chequear('cada tarea del To Do se puede tocar para cambiarle el día, y la atrasada lo dice',
     (vt.match(/data-mover="/g) || []).length === 7 && (vt.match(/<u>cambiar día<\/u>/g) || []).length === 2 && !/data-pasar/.test(vt), '');
