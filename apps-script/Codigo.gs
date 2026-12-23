@@ -230,7 +230,8 @@ function doGet(e) {
  *    de la pestaña Recordatorios, por la única función de escritura de este
  *    archivo (escribirEstadoRecordatorio_);
  *  - 'hecho' / 'reabrir' de tipo 'todo': completar o reabrir una tarea de la lista
- *    «Clorofila» de Microsoft To Do.
+ *    «Clorofila» de Microsoft To Do;
+ *  - 'mover' de tipo 'todo': cambiarle el vencimiento a una tarea de esa lista.
  * Pide el PIN igual que la lectura. Va por POST para que el texto no viaje en la
  * dirección. Devuelve el estado nuevo, así la app lo muestra sin otro pedido.
  */
@@ -254,8 +255,8 @@ function doPost(e) {
       // Se vuelve a leer DESPUÉS de escribir: el estado que se devuelve tiene que
       // mostrar el cambio, no la planilla de antes.
       crudo = leerPlanilla();
-    } else if ((d.accion === 'hecho' || d.accion === 'reabrir') && d.tipo === 'todo') {
-      cambiarToDo_(d.accion, d.id);
+    } else if ((d.accion === 'hecho' || d.accion === 'reabrir' || d.accion === 'mover') && d.tipo === 'todo') {
+      cambiarToDo_(d.accion, d.id, d.dia);
       crudo = leerPlanilla();
     } else {
       throw new Error('La app pidió algo que el servidor no hace.');
@@ -1528,13 +1529,30 @@ function leerToDo_(hoy) {
 }
 
 /**
- * Completa o reabre una tarea del To Do. Solo toca tareas de la lista
+ * El vencimiento nuevo como lo pide Graph, o tira. Solo un día que exista, de hoy
+ * a un año: mover una tarea es sacarla de atrasadas, no mandarla al pasado.
+ */
+function vencimientoNuevo_(dia, hoy) {
+  var f = typeof dia === 'string' ? fechaDeDia_(dia) : null;
+  var m = f && dia.split('/');
+  var dias = f ? Math.round((f - new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())) / 86400000) : -1;
+  // Un día que no existe (31/02) Date lo corre al mes siguiente: alcanza con mirar el mes.
+  if (!f || f.getMonth() !== Number(m[1]) - 1 || dias < 0 || dias > 366) {
+    throw new Error('Ese día no sirve para la tarea.');
+  }
+  return { dateTime: m[2] + '-' + m[1] + '-' + m[0] + 'T00:00:00', timeZone: 'America/Montevideo' };
+}
+
+/**
+ * Completa, reabre o pasa para otro día una tarea del To Do. Solo toca tareas de la lista
  * «Clorofila»: la dirección se arma con el id de ESA lista, así un id de otra
  * lista da 404 y no cambia nada. Nunca borra.
  */
-function cambiarToDo_(accion, id) {
+function cambiarToDo_(accion, id, dia) {
   // Solo texto: String(12345678) o String(['x']) pasarían la expresión sin ser un id.
   if (typeof id !== 'string' || !ID_TAREA_TODO.test(id)) throw new Error('Esa tarea no es válida.');
+  var cambio = accion === 'mover' ? { dueDateTime: vencimientoNuevo_(dia, new Date()) }
+                                  : { status: accion === 'hecho' ? 'completed' : 'notStarted' };
   var token = tokenToDo_();
   if (!token) throw new Error('El To Do no está conectado o Microsoft cerró la sesión. Hay que ejecutar conectarToDo() de nuevo.');
   var lista = buscarListaToDo(leerDeGraph_(token, '/me/todo/lists?$top=100'));
@@ -1542,7 +1560,7 @@ function cambiarToDo_(accion, id) {
   var r = pedirAMicrosoft_(MS_GRAPH + '/me/todo/lists/' + encodeURIComponent(lista.id) + '/tasks/' + encodeURIComponent(id), {
     method: 'patch', contentType: 'application/json',
     headers: { Authorization: 'Bearer ' + token },
-    payload: JSON.stringify({ status: accion === 'hecho' ? 'completed' : 'notStarted' }) });
+    payload: JSON.stringify(cambio) });
   if (r.codigo === 404) throw new Error('Esa tarea ya no está en la lista Clorofila; tocá Actualizar.');
   if (r.codigo !== 200) throw new Error('No pude actualizar el To Do.');
 }

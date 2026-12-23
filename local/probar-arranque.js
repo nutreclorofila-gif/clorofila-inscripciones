@@ -574,6 +574,28 @@ const JERGA = /Unexpected|JSON|token|Load failed|Failed to fetch|NetworkError|Ab
       caso('y el renglón vuelve, con el aviso ya cerrado', /Llamar a Mengana Prueba/.test(t.todo()) && t.nodo('avisoTareas').innerHTML === '', t.nodo('avisoTareas').innerHTML);
     }
     {
+      // Pasar una tarea del To Do para otro día (22/12).
+      const ID = 'AAMkAGI2prueba01', movida = estadoCon(FILAS, { tareas: [Object.assign({}, TODO.tareas[0], { vence: dma(7) })] });
+      const t = await abrirTareas([R.json({ ok: true, estado: movida })]);
+      const abrirDias = () => hecho(t, toque('[data-mover]', { mover: ID }));
+      abrirDias();
+      caso('tocar la tarea abre los tres días, y tocarla de nuevo los cierra', (t.todo().match(/data-pasar/g) || []).length === 3 && (abrirDias(), !/data-pasar/.test(t.todo())), t.panel());
+      abrirDias();
+      const elegir = () => hecho(t, toque('[data-pasar]', { id: ID, pasar: dma(7), titulo: 'Renovar el seguro de prueba' }));
+      elegir();
+      caso('al elegir el día el renglón se va, abajo dice a qué día pasa y no se mandó nada',
+        !/Renovar el seguro/.test(t.todo()) && t.nodo('avisoTareas').innerHTML.indexOf('Pasa al ' + dma(7).slice(0, 5)) !== -1 && t.pedidos.length === 1, t.nodo('avisoTareas').innerHTML);
+      deshacer(t, 't|' + ID);
+      t.pasar(20000); await asentar();
+      caso('Deshacer a tiempo no manda nada y la tarea vuelve', t.pedidos.length === 1 && /Renovar el seguro/.test(t.todo()) && !/data-pasar/.test(t.todo()), t.pedidos.length);
+      elegir(); t.pasar(6000);
+      caso('ya mandado, no se ofrece Deshacer', !/data-deshacer/.test(t.nodo('avisoTareas').innerHTML), t.nodo('avisoTareas').innerHTML);
+      await asentar();
+      const c = cuerpoDe(t.pedidos[1]);
+      caso('a los 6 segundos se manda «mover» con el día, y la tarea reaparece con su fecha nueva',
+        t.pedidos.length === 2 && c.accion === 'mover' && c.tipo === 'todo' && c.id === ID && c.dia === dma(7) && /Renovar el seguro/.test(t.todo()) && !/cambiar día/.test(t.todo()) && t.nodo('avisoTareas').innerHTML === '', JSON.stringify(Object.assign(c, { pin: '' })));
+    }
+    {
       const t = await abrirTareas([R.error('Ese recordatorio cambió en la planilla; tocá Actualizar')]);
       hecho(t, tildeLlamar());
       t.pasar(6000);

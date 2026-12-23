@@ -1069,6 +1069,19 @@ console.log('\n--- Tareas: el To Do de Microsoft (con Graph de mentira) ---');
     const re = post({ accion: 'reabrir', tipo: 'todo', id: 'TAREA-VIEJA-0001' });
     chequear('reabrir (Deshacer) hace PATCH con status notStarted', re.ok === true && parches().length === 1 && JSON.parse(parches()[0].o.payload).status === 'notStarted', JSON.stringify(parches().map(p => p.o.payload)));
     sinPedidos();
+    // Pasar para otro día (22/12).
+    const enDias = (n) => { const f = new Date(); f.setHours(0, 0, 0, 0); f.setDate(f.getDate() + n); const d2 = x => ('0' + x).slice(-2); return [d2(f.getDate()), d2(f.getMonth() + 1), f.getFullYear()]; };
+    const sem = enDias(7), mv = post({ accion: 'mover', tipo: 'todo', id: 'TAREA-VIEJA-0001', dia: sem.join('/') });
+    chequear('mover cambia solo el vencimiento, al día pedido y en hora de Montevideo', mv.ok === true && parches().length === 1 &&
+      parches()[0].o.payload === JSON.stringify({ dueDateTime: { dateTime: sem[2] + '-' + sem[1] + '-' + sem[0] + 'T00:00:00', timeZone: 'America/Montevideo' } }), JSON.stringify(parches().map(p => p.o.payload)));
+    sinPedidos();
+    [undefined, '', null, 20270101, ['01/01/2027'], '1/1/2027', '31/02/2027', '45/13/2027', enDias(-1).join('/'), enDias(400).join('/'), 'mañana'].forEach(dia => {
+      const r = post({ accion: 'mover', tipo: 'todo', id: 'TAREA-VIEJA-0001', dia });
+      chequear('un día que no sirve (' + JSON.stringify(dia) + ') no toca el To Do', r.ok === false && /Ese día no sirve/.test(r.error) && pedidos.length === 0, JSON.stringify(r).slice(0, 120));
+    });
+    chequear('hoy sirve como día nuevo', post({ accion: 'mover', tipo: 'todo', id: 'TAREA-VIEJA-0001', dia: enDias(0).join('/') }).ok === true, '');
+    sinPedidos();
+    chequear('mover un recordatorio de la planilla no existe', post({ accion: 'mover', tipo: 'recordatorio', fila: 2, clave: 'x', dia: sem.join('/') }).ok === false && pedidos.length === 0, '');
     ['', undefined, null, 'x', '../me/todo/lists', 'TAREA/OTRA/COSA-1', 'TAREA?x=1&y=2', 'TAREA CON ESPACIO', 'TAREA-VIEJA-0001\n', 'a'.repeat(401), 12345678, ['TAREA-VIEJA-0001'], { id: 'TAREA-VIEJA-0001' }].forEach(id => {
       const r = post({ accion: 'hecho', tipo: 'todo', id });
       chequear('un id inválido (' + String(JSON.stringify(id)).slice(0, 30) + ') no toca el To Do', r.ok === false && parches().length === 0, JSON.stringify(r).slice(0, 120));

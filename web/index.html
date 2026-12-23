@@ -192,6 +192,14 @@
   .tarea-tt { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .tarea-d { display: block; font-size: 12px; color: var(--tenue); margin-top: 1px; }
   .tarea-d.ya { color: var(--rojo); font-weight: 600; }
+  /* Pasar una tarea para otro día (22/12): se toca el texto y se abren tres opciones. */
+  .tarea-t[data-mover] { background: none; border: none; padding: 6px 0; margin: 0; font: inherit; font-size: 15px;
+                         color: inherit; text-align: left; cursor: pointer; }
+  .tarea-d u { text-underline-offset: 2px; color: var(--tenue); font-weight: 400; }
+  .mover { display: flex; gap: 6px; margin: -2px 0 10px; }
+  .mover button { flex: 1; min-height: 44px; padding: 4px 2px; white-space: nowrap; border: 1px solid var(--linea); border-radius: 10px;
+                  background: var(--verde-fondo); color: var(--verde); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .mover small { display: block; font-size: 12px; font-weight: 400; }
   .tarea-d .imp { color: var(--ambar); font-weight: 600; }
   .tilde { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--linea);
            background: var(--verde-fondo); color: var(--verde); font: inherit; font-size: 22px; font-weight: 700;
@@ -2007,14 +2015,28 @@
     // Debajo del título «Hoy (10)» cada renglón repetía «hoy».
     if (cuando.texto && !(x.enHoy && cuando.texto === 'hoy')) partes.push(esc(cuando.texto));
     if (x.importante) partes.push('<span class="imp">importante</span>');
-    return '<div class="tarea"><div class="tarea-t"><span class="tarea-tt">' + esc(titulo) + '</span>' +
-      (partes.length ? '<span class="tarea-d' + (cuando.ya ? ' ya' : '') + '">' + partes.join(' · ') + '</span>' : '') + '</div>' +
+    var abierta = esToDo && MOVIENDO === x.id;
+    if (cuando.ya && esToDo) partes.push('<u>cambiar día</u>');
+    return '<div class="tarea">' + (esToDo ? '<button class="tarea-t" type="button" data-mover="' + esc(x.id) + '" aria-expanded="' + abierta + '">' : '<div class="tarea-t">') +
+      '<span class="tarea-tt">' + esc(titulo) + '</span>' +
+      (partes.length ? '<span class="tarea-d' + (cuando.ya ? ' ya' : '') + '">' + partes.join(' · ') + '</span>' : '') + (esToDo ? '</button>' : '</div>') +
       '<button class="tilde" type="button" data-hecho="1" data-tipo="' + (esToDo ? 'todo' : 'recordatorio') + '"' +
       (esToDo ? ' data-id="' + esc(x.id) + '"' : ' data-fila="' + esc(x.fila) + '"') +
-      ' data-titulo="' + esc(titulo) + '" aria-label="Marcar como hecho: ' + esc(titulo) + '">✓</button></div>';
+      ' data-titulo="' + esc(titulo) + '" aria-label="Marcar como hecho: ' + esc(titulo) + '">✓</button></div>' + (abierta ? opcionesDeDia(x.id, titulo) : '');
   }
 
-  /** «5 para hoy · 18 atrasadas»: separadas, para que las viejas no parezcan del día. */
+  /** La tarea del To Do que tiene abiertas las opciones de día, o ''. */
+  var MOVIENDO = '';
+  /** Mañana, en una semana, en un mes: con el día a la vista, para no hacer la cuenta. */
+  function opcionesDeDia(id, titulo) {
+    var hoy = hoyAMedianoche(), dd = function (n) { return (n < 10 ? '0' : '') + n; };
+    return '<div class="mover">' + [['Mañana', 1], ['En una semana', 7], ['En un mes', 30]].map(function (o) {
+      var f = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + o[1]);
+      return '<button type="button" data-pasar="' + dd(f.getDate()) + '/' + dd(f.getMonth() + 1) + '/' + f.getFullYear() + '" data-id="' + esc(id) +
+        '" data-titulo="' + esc(titulo) + '">' + o[0] + '<small>' + DIAS_SEMANA[f.getDay()] + ' ' + f.getDate() + '/' + (f.getMonth() + 1) + '</small></button>';
+    }).join('') + '</div>';
+  }
+
   /**
    * Lo del To Do para ahora, en tres grupos (Leo, 8/12: «ordená la app»). Antes iba
    * todo en una lista: las de hoy quedaban partidas, unas arriba y otras abajo de
@@ -2032,9 +2054,9 @@
     return g;
   }
 
-  // Si Leo abrió «Más adelante», queda abierto aunque el panel se repinte (al tocar ✓).
   /** Qué grupos de Gente están abiertos, para que no se cierren al repintar. */
   var GENTE_ABIERTA = {};
+  // Si Leo abrió «Más adelante», queda abierto aunque el panel se repinte (al tocar ✓).
   var TODO_RESTO_ABIERTO = false, GENTE_PASADA_ABIERTA = false, ALERTAS_PARA_HACER_ABIERTO = false;
   var TODO_ATRASADAS_ABIERTO = false, ATRASADAS_A_LA_VISTA = 5;
   document.addEventListener('toggle', function (ev) {
@@ -2113,9 +2135,10 @@
     if (!caja) return;
     var html = Object.keys(TAREAS_EN_CURSO).map(function (k) {
       var e = TAREAS_EN_CURSO[k];
-      var que = e.fase === 'espera' ? 'Hecho' : e.deshacer ? 'Deshaciendo…' : 'Guardando…';
+      var que = e.fase === 'espera' ? (e.datos.dia ? 'Pasa al ' + e.datos.dia.slice(0, 5) : 'Hecho') : e.deshacer ? 'Deshaciendo…' : 'Guardando…';
       return '<div class="toast"><span>' + que + ' <small>' + esc(e.titulo) + '</small></span>' +
-        (e.deshacer ? '' : '<button type="button" data-deshacer="' + esc(k) + '">Deshacer</button>') + '</div>';
+        // Ya mandado, un cambio de día no se deshace: se elige otro día.
+        (e.deshacer || (e.datos.dia && e.fase !== 'espera') ? '' : '<button type="button" data-deshacer="' + esc(k) + '">Deshacer</button>') + '</div>';
     }).join('');
     if (ERROR_TAREA) {
       html += '<div class="toast error" role="alert"><span>' + esc(ERROR_TAREA) + '</span>' +
@@ -2130,11 +2153,12 @@
     pintarPanel();
   }
 
-  /** Toca el ✓: el renglón se va y arranca la cuenta de 6 segundos. Todavía no se manda nada. */
+  /** Toca el ✓ o un día nuevo: el renglón se va y arranca la cuenta de 6 segundos. Todavía no se manda nada. */
   function tocarHecho(datos, titulo) {
     var k = claveDeTarea(datos);
     if (TAREAS_EN_CURSO[k]) return;
     ERROR_TAREA = '';
+    MOVIENDO = '';
     TAREAS_EN_CURSO[k] = { datos: datos, titulo: titulo || '', fase: 'espera', deshacer: false,
                            timer: setTimeout(function () { mandarTarea(k); }, ESPERA_DESHACER) };
     repintarTareas();
@@ -2154,6 +2178,7 @@
   }
 
   function cuerpoDeTarea(accion, d) {
+    if (d.dia) return { accion: 'mover', tipo: 'todo', id: d.id, dia: d.dia };
     return d.tipo === 'todo' ? { accion: accion, tipo: 'todo', id: d.id }
                              : { accion: accion, tipo: 'recordatorio', fila: d.fila, clave: d.clave };
   }
@@ -2201,7 +2226,7 @@
       }
       // No se pudo: el renglón vuelve y se dice por qué.
       delete TAREAS_EN_CURSO[k];
-      var m = (d && d.error) || 'No se pudo marcar como hecha.';
+      var m = (d && d.error) || (e.datos.dia ? 'No se pudo cambiar el día.' : 'No se pudo marcar como hecha.');
       if (pinRechazado(m)) { pinGuardadoNoSirve(); return; }
       ERROR_TAREA = m;
       repintarTareas();
@@ -2376,6 +2401,17 @@
   });
 
   document.getElementById('panel').addEventListener('click', function (ev) {
+    var pasar = ev.target.closest('[data-pasar]');
+    if (pasar) {
+      tocarHecho({ tipo: 'todo', id: pasar.dataset.id, dia: pasar.dataset.pasar }, pasar.dataset.titulo);
+      return;
+    }
+    var mover = ev.target.closest('[data-mover]');
+    if (mover) {
+      MOVIENDO = MOVIENDO === mover.dataset.mover ? '' : mover.dataset.mover;
+      pintarPanel();
+      return;
+    }
     var hecho = ev.target.closest('[data-hecho]');
     if (hecho) {
       var d = hecho.dataset;

@@ -1354,6 +1354,12 @@ console.log('\n--- Tareas: recordatorios de la planilla y To Do ---');
   chequear('«Tu To Do» va arriba de «Recordatorios de la planilla»', pos(vt, 'Tu To Do') !== -1 && pos(vt, 'Tu To Do') < pos(vt, 'Recordatorios de la planilla'), '');
   chequear('el To Do también tiene su ✓, y marca lo importante',
     (vt.match(/class="tilde"/g) || []).length === 7 && /data-tipo="todo" data-id="idnormal00001"/.test(vt) && /class="imp">importante</.test(vt), '');
+  const alMover = uiT.opcionesDeDia('idvencida0001', 'Con <b> & "comillas"');
+  chequear('cada tarea del To Do se puede tocar para cambiarle el día, y la atrasada lo dice',
+    (vt.match(/data-mover="/g) || []).length === 7 && (vt.match(/<u>cambiar día<\/u>/g) || []).length === 2 && !/data-pasar/.test(vt), '');
+  chequear('las opciones son mañana, en una semana y en un mes, con la fecha entera y el título escapado',
+    ['Mañana', 'En una semana', 'En un mes'].every(x => alMover.indexOf('>' + x + '<') !== -1) && [1, 7, 30].every(n => { const f = new Date(); f.setHours(12, 0, 0, 0); f.setDate(f.getDate() + n); return alMover.indexOf('data-pasar="' + ('0' + f.getDate()).slice(-2) + '/' + ('0' + (f.getMonth() + 1)).slice(-2) + '/' + f.getFullYear() + '"') !== -1; }) && !/<b>/.test(alMover), alMover);
+  chequear('los recordatorios de la planilla no ofrecen cambiar el día', !/data-mover/.test(cargarUI(conTareas(recs, { tareas: [] })).vistaTareas()), '');
   const juntas = cargarUI(conTareas(recs, { tareas }));
   juntas.pintarSolapas();
   chequear('el globo suma los recordatorios y lo del To Do para hoy (importantes, vencidas y de hoy)', /Tareas<span class="globo">14<\/span>/.test(juntas.verEscrito('solapas')), juntas.verEscrito('solapas'));
