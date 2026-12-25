@@ -227,6 +227,11 @@ if (archivo) {
     // las notas de los anulados («No ocupan cupo») se tapan.
     const enteroTapado = JSON.parse(JSON.stringify(entero));
     (enteroTapado.fueraDeCupo || []).forEach(f => { f.edicion = G.taparNumeros(f.edicion); });
+    // Y los mails de los avisos, más los números de las notas de una visita (24/12).
+    (enteroTapado.alertas || []).forEach(x => {
+      x.texto = G.taparMails(x.texto); x.detalle = G.taparMails(x.detalle);
+      if (x.tipo === 'pago_en_persona') x.detalle = G.taparNumeros(x.detalle);
+    });
     const a = cargarUI(enteroTapado), b = cargarUI(recortado);
     const distintas = ['vistaCupos', 'vistaPlata', 'vistaGente', 'vistaAlertas'].filter(v => a[v]() !== b[v]());
     corridos++;
@@ -809,6 +814,11 @@ console.log('\n--- Solapa Grupos (Eventos y empresas) ---');
     console.log('  ok    los grupos no suman a los cupos ni a los lugares libres');
   } else { fallas++; console.log('  FALLA los grupos cambian los cupos o los lugares libres'); }
   corridos++;
+  // 22/12: lo que está en charla va en renglones; la tarjeta quedó para lo confirmado.
+  corridos++;
+  const tHostil = cargarUI(conGrupos).tarjetaGrupo(g({ grupo: '<img src=x>', estado: 'x" onmouseover="alert(1)', estadoTexto: '<i>raro</i>' }));
+  if (/class="nom">&lt;img/.test(tHostil) && !/<img|<i>|onmouseover="/.test(tHostil) && /class="chip ev-otro"/.test(tHostil)) console.log('  ok    la tarjeta del grupo también escapa el nombre y el estado');
+  else { fallas++; console.log('  FALLA la tarjeta del grupo pinta algo sin escapar\n        ' + tHostil.slice(0, 300)); }
   const hostilC = cargarUI(Object.assign({}, conGrupos, { eventos: [g({ fila: 5, grupo: '<img src=x onerror=alert(1)>', estado: 'confirmado',
     fecha: iso(enDias(4)), fechaTexto: '<q>d</q>', horario: '<kbd>h</kbd>', personas: '<sub>p</sub>', proximoPaso: '<script>x</script>',
     canal: '<mark>w</mark>', chat: 'https://x.com/a"b', total: 1, saldo: 1 })] }));
@@ -1371,6 +1381,9 @@ console.log('\n--- Tareas: recordatorios de la planilla y To Do ---');
   const plSin = cargarUI(sinDeuda).vistaPlata();
   chequear('sin deudas, Plata lo dice una sola vez; y sin entradas de Tikzet va un renglón, no una tarjeta en cero',
     /Sin saldos pendientes/.test(plSin) && !/Falta que paguen|Está todo cobrado|con algo pendiente/.test(plSin) && /Sin entradas en lo que viene/.test(plSin) && !/Todas con su monto/.test(plSin), plSin.replace(/<[^>]+>/g, ' ').slice(0, 300));
+  const plazos = cargarUI(conTareas([], { tareas: [td('idplazo000001', 'Lejana', diaMas(8)), td('idplazo000002', 'Suelta', null), td('idplazo000003', 'Cercana', diaMas(7))] })).vistaTareas();
+  chequear('lo de más adelante va por plazo: próximos 7 días, más adelante y sin fecha',
+    enOrden(plazos, ['más adelante y sin fecha (3)', '>Próximos 7 días (1)<', 'Cercana', '>Más adelante (1)<', 'Lejana', '>Sin fecha (1)<', 'Suelta']), plazos.replace(/<[^>]+>/g, ' '));
   const alMover = uiT.opcionesDeDia('idvencida0001', 'Con <b> & "comillas"');
   chequear('cada tarea del To Do se puede tocar para cambiarle el día, y la atrasada lo dice',
     (vt.match(/data-mover="/g) || []).length === 7 && (vt.match(/<u>cambiar día<\/u>/g) || []).length === 2 && !/data-pasar/.test(vt), '');

@@ -1129,12 +1129,28 @@ function paraElTelefono(estado) {
     return { que: tapar(r.que), hora: tapar(r.hora) };
   });
   copia.hoyEnElEstudio = hoyEstudio;
+  // El detalle de una alerta copia notas escritas a mano: el 24/12 la de una visita
+  // traía el mail y todo el historial de la charla. Los números largos se tapan solo
+  // en las notas (visitas): en las demás hay cuentas de plata que quedarían rotas.
+  (copia.alertas || []).forEach(function (a) {
+    a.texto = taparMails(a.texto);
+    a.detalle = taparMails(a.detalle);
+    if (a.tipo === 'pago_en_persona') a.detalle = taparNumeros(a.detalle);
+  });
   // Los recordatorios de la pantalla Tareas también son texto escrito a mano. La
   // fila y la clave NO se tapan: son con lo que el servidor reconoce cuál es.
   copia.recordatorios = (copia.recordatorios || []).map(function (r) {
     return { fila: r.fila, que: tapar(r.que), dia: r.dia, hora: tapar(r.hora), clave: r.clave };
   });
   return copia;
+}
+
+/**
+ * De las notas de una visita, solo la última: se van agregando adelante, separadas
+ * por « — » y la fecha («10/12 20:14 … — 1/12 …»). El historial queda en la planilla.
+ */
+function ultimaNota(notas) {
+  return String(notas || '').split(/\s+[—–]\s+(?=(?:Mail:|\d{1,2}\/\d{1,2}))/)[0].trim();
 }
 
 /** Tapa los mails escritos en un texto. */
@@ -3244,7 +3260,8 @@ function detectarAlertas(todasLasEdiciones, filas, usadas, hoy, duplicadas, espe
     });
   });
 
-  // k) Pagos en persona. Alta mientras esté Pendiente, para que quede arriba en
+  // k) Pagos en persona. Alta con día puesto; sin día no hay nada para hacer hoy y
+  //    quedaba en rojo semanas (24/12): va en ámbar. Con día, para que quede arriba en
   //    la portada; el título dice el día (HOY / MAÑANA) y nunca montos, que la
   //    portada taparía. Cuando pagó y no figura anotada, falta el Tally.
   var hoyDia = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
@@ -3275,11 +3292,11 @@ function detectarAlertas(todasLasEdiciones, filas, usadas, hoy, duplicadas, espe
       var grupo = (v.edicion.match(/\(([^)]*sin confirmar[^)]*)\)/i) || [])[1];
       if (grupo) texto += ' — ' + grupo.replace(/^grupo sin confirmar/i, 'GRUPO SIN CONFIRMAR') + '?';
       alertas.push({
-        nivel: 'alta', tipo: 'pago_en_persona', edicion: v.edicion,
+        nivel: v.fecha || grupo ? 'alta' : 'media', tipo: 'pago_en_persona', edicion: v.edicion,
         texto: texto,
         detalle: (v.edicion ? v.edicion + '. ' : '') +
                  (v.monto ? 'Trae ' + plata(v.monto) + '. ' : '') +
-                 (v.notas ? v.notas.replace(/[.\s]+$/, '') + '. ' : '') +
+                 (v.notas ? ultimaNota(v.notas).replace(/[.\s]+$/, '') + '. ' : '') +
                  'Cuando pague, poné Pagó en la columna Estado (o No vino). ' + donde
       });
       return;

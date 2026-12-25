@@ -2063,6 +2063,17 @@
 
   /** Qué grupos de Gente están abiertos, para que no se cierren al repintar. */
   var GENTE_ABIERTA = {};
+  /** Lo que no es para ahora, por plazo: 42 tareas seguidas no se podían recorrer (24/12). */
+  function restoPorPlazo(tareas) {
+    var semana = hoyAMedianoche(); semana.setDate(semana.getDate() + 7);
+    var p = [['Próximos 7 días', []], ['Más adelante', []], ['Sin fecha', []]];
+    tareas.forEach(function (t) {
+      var f = diaDeTexto(t.vence);
+      p[!f ? 2 : f <= semana ? 0 : 1][1].push(t);
+    });
+    return p;
+  }
+
   // Si Leo abrió «Más adelante», queda abierto aunque el panel se repinte (al tocar ✓).
   var TODO_RESTO_ABIERTO = false, GENTE_PASADA_ABIERTA = false, ALERTAS_PARA_HACER_ABIERTO = false;
   var TODO_ATRASADAS_ABIERTO = false, ATRASADAS_A_LA_VISTA = 5;
@@ -2123,7 +2134,7 @@
     // antes quedaba en el medio y los recordatorios se perdían abajo.
     if (resto.length) {
       html += '<details id="todoResto"' + (TODO_RESTO_ABIERTO ? ' open' : '') + '><summary>To Do: más adelante y sin fecha (' +
-        resto.length + ')</summary>' + resto.map(fila).join('') + '</details>';
+        resto.length + ')</summary>' + restoPorPlazo(resto).map(function (p) { return grupo(p[0], p[1]); }).join('') + '</details>';
     }
     return html;
   }

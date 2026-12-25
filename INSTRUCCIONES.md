@@ -109,7 +109,7 @@ una alerta alta en vez de dejar de mostrar ediciones en silencio.
 | **Regalos** (22/12, con globo si hay un pago por confirmar) | Los regalos (gift cards): sin usar, los que esperan que se confirme el pago, los que quedaron con crédito para otro mes y, plegados, los usados. Ver *Regalos*. |
 | **Grupos** | Los confirmados en su tarjeta; lo que está en conversación y lo cerrado, plegado y con un renglón por grupo que se abre al tocarlo. Ver *Grupos*. |
 | **Gente** | Un buscador por nombre, mail o celular que busca en todo: inscriptos (con su estado de pago), regalos (también por código), lista de espera y grupos. Sin buscar, un renglón por taller o grupo, que se abre al tocarlo; lo que ya pasó, plegado. |
-| **Alertas** (el globo cuenta lo que se ve ahí; los recordatorios se cuentan en Tareas) | Solo lo que necesita que alguien haga algo: descuadres, sobrecupo, pagos incompletos, Tikzet sin cargar, y *"Hay 2 lugares en … y Fulana está esperando"* cuando se libera lugar en una edición abierta con gente en la lista de espera (un aviso por edición). Si no hay nada, no hay nada. |
+| **Alertas** (el globo cuenta lo que se ve ahí; los recordatorios se cuentan en Tareas) | Quien viene a pagar va en rojo si tiene día y en ámbar si todavía no lo dijo; del historial de sus notas llega solo la última, sin mails ni celulares (24/12). Solo lo que necesita que alguien haga algo: descuadres, sobrecupo, pagos incompletos, Tikzet sin cargar, y *"Hay 2 lugares en … y Fulana está esperando"* cuando se libera lugar en una edición abierta con gente en la lista de espera (un aviso por edición). Si no hay nada, no hay nada. |
 
 Además:
 

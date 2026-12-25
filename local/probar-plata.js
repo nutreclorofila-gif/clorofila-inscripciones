@@ -1002,6 +1002,27 @@ caso(
   }
 );
 caso(
+  'la visita sin día va en ámbar y la que tiene día, en rojo',
+  '24/12: quedaba en rojo semanas, sin nada para hacer hasta que la persona diga qué día',
+  () => {
+    const n = (dia, ed) => tipos(conVisitas([['Visita Prueba', '', ed || ED_V, dia, '', '', 'Pendiente', '', '', '']]), 'pago_en_persona')[0].nivel;
+    const r = [n(''), n('03/11/2026'), n('30/10/2026'), n('', 'Curso (grupo SIN confirmar: jueves)')].join();
+    return r === 'media,alta,alta,alta' || r;
+  }
+);
+caso(
+  'de las notas de una visita llega al teléfono solo la última, sin mails ni números largos',
+  '24/12: el detalle llevaba el mail y todo el historial de la charla',
+  () => {
+    const notas = '10/12 20:14 dice que viene el lunes, su celular 099 000 111. Falta la hora. — 1/12 (secretaria): historia vieja — Mail: visita@ejemplo.com. — 24/11 más historia';
+    const e = conVisitas([['Visita Prueba', '', ED_V, '', '', '', 'Pendiente', '', notas, '']]);
+    const d = G.paraElTelefono(e).alertas.filter(a => a.tipo === 'pago_en_persona')[0].detalle;
+    const solo = G.paraElTelefono({ alertas: [{ tipo: 'otro', texto: 'a@b.com', detalle: 'de c@d.com, 12 - 345.678' }] }).alertas[0];
+    return (/dice que viene el lunes/.test(d) && /Falta la hora/.test(d) && !/historia|ejemplo\.com|Mail:|099/.test(d) && /columna Estado/.test(d) &&
+      solo.texto === '…' && solo.detalle === 'de …, 12 - 345.678') || d + ' / ' + JSON.stringify(solo);
+  }
+);
+caso(
   'una visita pendiente sin día acordado también alerta, y lo dice',
   'el caso real: queda en pasar cuando se mejore, sin fecha',
   () => {
