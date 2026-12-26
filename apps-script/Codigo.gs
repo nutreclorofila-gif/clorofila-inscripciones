@@ -1032,6 +1032,8 @@ function construirEstado(crudo, ahora) {
     alertas: alertas,
     espera: espera,
     giftCards: gift,
+    movimientos: movimientosDePlata(filas, ediciones, cuotas, gift, eventos, hoy),
+    tapeo: lugaresDeTapeo(ediciones, filas, gift, hoy),
     eventos: eventos,
     hoyEnElEstudio: hoyEnElEstudio,
     recordatorios: tareasDeLaPlanilla,
@@ -1103,6 +1105,10 @@ function paraElTelefono(estado) {
     delete ed.pagosCompartidos;
     sacar(ed.personas, NO_VAN_AL_TELEFONO.persona);
     sacar(ed.pendientes, NO_VAN_AL_TELEFONO.persona);
+    // El medio de pago se escribe a mano y a veces trae el número de cuenta (26/12).
+    (ed.personas || []).concat(ed.pendientes || []).forEach(function (p) {
+      if (p.medioPago) p.medioPago = taparNumeros(p.medioPago);
+    });
   });
   sacar(copia.giftCards, NO_VAN_AL_TELEFONO.giftCard);
   sacar(copia.fueraDeCupo, NO_VAN_AL_TELEFONO.fueraDeCupo);
@@ -2389,6 +2395,98 @@ function cuentaDelCurso(p, cobrado, porVenir) {
 }
 
 /**
+ * El medio de pago en una palabra. La celda se escribe a mano y trae números de
+ * cuenta y de operación («transferencia BROU a BROU (cuenta 000…)»): no viajan.
+ */
+function medioCorto(texto) {
+  var t = normalizarNombre(texto);
+  return /tikzet/.test(t) ? 'Tikzet' : /mercado ?pago/.test(t) ? 'Mercado Pago' : /transf/.test(t) ? 'Transferencia'
+    : /\boca\b/.test(t) ? 'OCA' : /abitab|redpagos/.test(t) ? 'Abitab o RedPagos' : /efectivo/.test(t) ? 'Efectivo'
+    : /debito|posnet|tarjeta/.test(t) ? 'Tarjeta' : '';
+}
+
+/** La seña de un grupo en pie que todavía no se vio en el banco. */
+function senaPorConfirmar(g) {
+  return g.senaSinVerificar && ['cancelado', 'descartado', 'cobrado'].indexOf(g.estado) === -1;
+}
+
+var DIAS_QUE_ENTRO = 7;
+
+/**
+ * Lo que Leo pregunta en los chats (Análisis, 26/12): qué entró en los últimos 7
+ * días y qué espera que él diga «entró». Una fila por pago, lo más nuevo primero.
+ *
+ * El día es el que tiene la planilla: en un inscripto, el de la inscripción; en una
+ * cuota, el del pago; en un regalo, el de la compra. Las señas de grupos no tienen
+ * columna con el día: están en «falta confirmar» y no en «entró».
+ * No se cuenta dos veces: quien usó un regalo ya figura en el regalo, y la cuota 1
+ * es el pago de la inscripción.
+ */
+function movimientosDePlata(filas, ediciones, cuotas, gift, eventos, hoy) {
+  var dia0 = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+  var hace = function (dma) { var f = fechaDeDia_(dma); return f ? Math.round((dia0 - f) / 86400000) : null; };
+  var reciente = function (dma) { var n = hace(dma); return n !== null && n >= 0 && n < DIAS_QUE_ENTRO; };
+  var entro = [], falta = [];
+  ediciones.forEach(function (ed) {
+    ed.personas.forEach(function (p) {
+      var crudo = String(p.medioPago || '') + ' ' + String(p.comprobante || '');
+      if (!p.primerPago || /\bGC-\d+/i.test(crudo) || /^anulad/i.test(String(p.verificado || '').trim())) return;
+      var x = { nombre: p.nombre, monto: p.primerPago, dia: p.anotadoEl || '', medio: medioCorto(p.medioPago), que: ed.titulo };
+      // «Rechazada» no espera un «entró»: ya se sabe que no.
+      if (/^rechazad/i.test(String(p.verificado || '').trim())) return;
+      if (p.enDuda) { falta.push(x); return; }
+      if (!reciente(p.anotadoEl)) return;
+      // Una transferencia sin nada en «pago verificado» todavía no la vio nadie. Las de
+      // Tikzet y Mercado Pago las confirma el sistema.
+      if (x.medio === 'Transferencia' && !String(p.verificado || '').trim()) falta.push(x); else entro.push(x);
+    });
+  });
+  (cuotas || []).forEach(function (c) {
+    if (c.pagada && c.numero > 1 && c.monto && reciente(c.pagadaEl)) {
+      entro.push({ nombre: c.nombre, monto: c.monto, dia: c.pagadaEl, medio: c.medio, que: 'Cuota ' + c.numero + ' del curso' });
+    }
+  });
+  (gift || []).forEach(function (g) {
+    if (g.anulada || !g.monto) return;
+    var x = { nombre: g.deQuien || g.nombre, monto: g.monto, dia: g.comprada, medio: '', que: ('Regalo ' + g.codigo).trim() };
+    if (g.pendiente) falta.push(x); else if (reciente(g.comprada)) entro.push(x);
+  });
+  (eventos || []).forEach(function (g) {
+    if (!senaPorConfirmar(g)) return;
+    falta.push({ nombre: g.grupo, monto: g.sena, dia: '', medio: '', que: 'Seña del grupo' });
+  });
+  var nuevoPrimero = function (a, b) { var x = hace(a.dia), y = hace(b.dia); return (x === null ? 1e6 : x) - (y === null ? 1e6 : y); };
+  return { dias: DIAS_QUE_ENTRO, entro: entro.sort(nuevoPrimero), falta: falta.sort(nuevoPrimero) };
+}
+
+/** Lo que cuesta un tapeo. Para saber si una gift card de «Otro monto» son tapeos justos. */
+var PRECIO_TAPEO = 2600;
+
+/**
+ * Lugares de tapeo ya pagos y sin fecha: gift cards libres y créditos. La regla es la
+ * de cupo_tapeo() en vigilar_canje.py (Tarjetas de regalo, 26/12). Si cambia una,
+ * cambia la otra: son el mismo número en dos lugares.
+ */
+function lugaresDeTapeo(ediciones, filas, gift, hoy) {
+  var dia0 = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+  var abiertas = ediciones.filter(function (e) {
+    return /tapeo/i.test(e.actividad + ' ' + e.edicion) && !e.fechaEsMes && e.fecha && e.abierta && !e.cancelada &&
+           e.cupo !== null && new Date(e.fecha) >= dia0;
+  });
+  var deRegalos = (gift || []).reduce(function (n, g) {
+    if (!/^libre$/i.test(String(g.estado || '').trim())) return n;
+    var act = String(g.actividad || '').toLowerCase();
+    if (act.indexOf('tapeo') !== -1) return n + (act.indexOf('para dos') !== -1 ? 2 : 1);
+    return n + (act.indexOf('otro monto') !== -1 && g.monto > 0 && g.monto % PRECIO_TAPEO === 0 ? g.monto / PRECIO_TAPEO : 0);
+  }, 0);
+  var creditos = (filas || []).filter(function (f) {
+    return /tapeo/i.test(f.actividad) && /^cr[eé]dito/i.test(String(f.edicion || '').trim());
+  }).length;
+  return { fechas: abiertas.length, quedan: abiertas.reduce(function (n, e) { return n + Math.max(e.quedan || 0, 0); }, 0),
+           sinFecha: deRegalos + creditos };
+}
+
+/**
  * Pestaña "Pagos en cuotas": una fila por cuota de cada alumna del curso. En la
  * pestaña de inscriptos queda solo el primer pago; las cuotas siguientes se
  * anotan acá. Hasta el 23/9 la app no la leía, y a quien ya había pagado la
@@ -2417,6 +2515,8 @@ function leerCuotas(filas) {
       pagada: /^pagad[ao]/i.test(String(estado || '').trim()),
       pendiente: /^pendiente/i.test(String(estado || '').trim()),
       vence: vence ? fechaDeInscripcion(vence[1]) : venceEnMes(obs),
+      pagadaEl: fechaDeInscripcion(marcar(campoConClave(o, ['fecha de pago', 'fecha pago'], {}))) || '',
+      medio: medioCorto(marcar(campoConClave(o, ['medio'], {}))),
       fila: o._fila,
       ligada: false
     };
@@ -2973,7 +3073,7 @@ function detectarAlertas(todasLasEdiciones, filas, usadas, hoy, duplicadas, espe
   //    la de un tapeo privado estaba así y Leo no la veía en la app. Se marca con
   //    «sin verificar» en el Comprobante (R) de «Eventos y empresas».
   (eventos || []).forEach(function (g) {
-    if (!g.senaSinVerificar || ['cancelado', 'descartado', 'cobrado'].indexOf(g.estado) !== -1) return;
+    if (!senaPorConfirmar(g)) return;
     alertas.push({
       nivel: 'alta', tipo: 'sin_verificar', edicion: '',
       texto: g.grupo + ': la seña está sin verificar en el banco',

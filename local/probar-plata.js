@@ -1001,6 +1001,37 @@ caso(
     return /\$ 4\.800/.test(a[0].detalle) || 'el detalle no dice cuánto trae: ' + a[0].detalle;
   }
 );
+// --- 26/12: qué entró en 7 días y qué espera el «entró» de Leo (datos inventados) ---
+{
+  const hoyM = new Date(2026, 11, 26, 12), eM = G.paraElTelefono(G.construirEstado(require('./ejemplo-plata.js')(hoyM), hoyM));
+  const cuales = (l) => l.map(x => [x.nombre.split(' ')[0], x.monto, x.dia.slice(0, 5), x.medio, x.que].join('/')).join(' ');
+  caso('«Entró» trae cada pago una sola vez, lo más nuevo primero', 'el regalo usado, la cuota 1 y lo de hace 7 días no van', () => {
+    const r = cuales(eM.movimientos.entro);
+    return r === 'Ana/2600/26/12/Tikzet/Cena y taller de tapeo Darío/4800/24/12/Transferencia/Curso de cocina Elena/12200/23/12/Mercado Pago/Curso de cocina ' +
+      'Inés/5200/22/12//Regalo GC-901 Sara/4800/21/12/Abitab o RedPagos/Cuota 2 del curso' || r;
+  });
+  caso('«Falta que digas entró» trae la transferencia sin marcar, la marcada, el regalo pendiente y la seña', 'es lo que Leo contesta en los chats', () => {
+    const r = cuales(eM.movimientos.falta);
+    return r === 'Pablo/2600/26/12//Regalo GC-905 Beto/2600/25/12/Transferencia/Cena y taller de tapeo Fabio/4800/14/12/Transferencia/Curso de cocina Grupo/5000///Seña del grupo' || r;
+  });
+  caso('del medio de pago no viaja el número de cuenta', 'la celda se escribe a mano', () => !/000111222/.test(JSON.stringify(eM)) || 'viajó la cuenta');
+  caso('los lugares de tapeo ya pagos siguen la regla de vigilar_canje.py', 'para dos = 2, otro monto de 2.600 = 1, 2.700 no, crédito = 1', () => {
+    const r = JSON.stringify(eM.tapeo);
+    return r === '{"fechas":2,"quedan":21,"sinFecha":4}' || r;
+  });
+  const { cargarUI: UI } = require('./ui.js'), uM = UI(eM), pM = uM.vistaPlata(), cM = uM.vistaCupos();
+  const txt = (h) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  caso('Plata los muestra arriba de «Por edición», primero lo que falta confirmar', '', () => {
+    const o = ['Falta que digas «entró» (4)', 'Entró en los últimos 7 días', 'Por edición'].map(x => pM.indexOf(x));
+    return (o[0] > 0 && o[0] < o[1] && o[1] < o[2] && /\$\s29\.600/.test(pM)) || o.join() + ' ' + txt(pM).slice(0, 400);
+  });
+  caso('Cupos dice una sola vez cuántos lugares quedan y cuántos pagos no tienen fecha, sin montos', '', () =>
+    ((txt(cM).match(/quedan 21 · 4 pagos sin fecha/g) || []).length === 1 && !/\$/.test(cM)) || txt(cM).slice(0, 300));
+  caso('con un servidor viejo Plata y Cupos se ven igual que antes', 'los datos guardados en el teléfono', () => {
+    const viejo = JSON.parse(JSON.stringify(eM)); delete viejo.movimientos; delete viejo.tapeo;
+    const u = UI(viejo); return (!/Entró en los|undefined/.test(u.vistaPlata()) && !/sin fecha<|undefined/.test(u.vistaCupos())) || 'se pintó algo de más';
+  });
+}
 caso(
   'la visita sin día va en ámbar y la que tiene día, en rojo',
   '24/12: quedaba en rojo semanas, sin nada para hacer hasta que la persona diga qué día',

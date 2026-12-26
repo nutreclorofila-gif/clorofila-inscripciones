@@ -29,7 +29,10 @@ for (const t of tablas) {
     // Las filas de prueba del formulario (edición con PRUEBA, como en
     // esFilaDePrueba) traen datos inventados, como el 099123456 de los
     // ejemplos: no son de nadie (13/11).
-    if (/\bPRUEBA\b/.test(String(fila[10] || ''))) continue;
+    // También con PRUEBA en el nombre, como abajo con los de la app en vivo (26/12).
+    if (/\bPRUEBA\b/.test(String(fila[0] || '') + ' ' + String(fila[10] || ''))) continue;
+    // Una gift card nuestra de prueba lo dice en la nota, con estas palabras.
+    if (fila.some(c => /\(PRUEBA, anulada\)/.test(String(c || '')))) continue;
     for (const celda of fila) {
       const c = String(celda || '').trim();
       (c.match(/[\w.+-]+@[\w-]+\.[\w.]+/g) || []).forEach(m => { if (!PROPIOS.includes(m.toLowerCase())) mails.add(m.toLowerCase()); });

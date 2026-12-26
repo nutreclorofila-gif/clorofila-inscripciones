@@ -1381,7 +1381,7 @@ console.log('\n--- Tareas: recordatorios de la planilla y To Do ---');
   Object.assign(sinDeuda.tikzet, { entradas: 0, recaudado: 0, sinMonto: 0, porEdicion: [] });
   const plSin = cargarUI(sinDeuda).vistaPlata();
   chequear('sin deudas, Plata lo dice una sola vez; y sin entradas de Tikzet va un renglón, no una tarjeta en cero',
-    /Sin saldos pendientes/.test(plSin) && !/Falta que paguen|Está todo cobrado|con algo pendiente/.test(plSin) && /Sin entradas en lo que viene/.test(plSin) && !/Todas con su monto/.test(plSin), plSin.replace(/<[^>]+>/g, ' ').slice(0, 300));
+    /Sin saldos pendientes/.test(plSin) && !/Falta que paguen|Está todo cobrado|con algo pendiente/.test(plSin) && /Tikzet: sin entradas en lo que viene/.test(plSin) && plSin.indexOf('Tikzet: sin entradas') > plSin.indexOf('Lo que está en cero') && !/Todas con su monto/.test(plSin), plSin.replace(/<[^>]+>/g, ' ').slice(0, 300));
   const plazos = cargarUI(conTareas([], { tareas: [td('idplazo000001', 'Lejana', diaMas(8)), td('idplazo000002', 'Suelta', null), td('idplazo000003', 'Cercana', diaMas(7))] })).vistaTareas();
   chequear('lo de más adelante va por plazo: próximos 7 días, más adelante y sin fecha',
     enOrden(plazos, ['más adelante y sin fecha (3)', '>Próximos 7 días (1)<', 'Cercana', '>Más adelante (1)<', 'Lejana', '>Sin fecha (1)<', 'Suelta']), plazos.replace(/<[^>]+>/g, ' '));

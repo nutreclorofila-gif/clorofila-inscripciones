@@ -713,3 +713,20 @@ Un 0 solo sigue yendo a revisar.
 Lo corre la rutina «Check inscripciones» (paso 4c, 10 y 18 h), que arregla la planilla en el
 momento, y también `desplegar.sh` al final. Leo, 19/10/2026: «¿por qué no queda bien
 automatizado todo?».
+
+## Plata: qué entró y qué falta confirmar (26/12)
+
+Arriba de «Por edición» van dos bloques. Los arma `movimientosDePlata` en el servidor.
+
+- **Falta que digas «entró»**: lo que tiene «sin verificar» o «Pendiente de aprobación» en «pago
+  verificado», una transferencia de los últimos 7 días con esa columna vacía, un regalo
+  «Pendiente» y la seña de un grupo marcada sin verificar.
+- **Entró en los últimos 7 días**: inscripciones, cuotas y regalos, con el día que tiene la
+  planilla. Un regalo usado y la cuota 1 no se repiten. Las señas y los saldos de grupos no están:
+  la planilla no guarda qué día entraron, y la pantalla lo dice.
+- Lo que está en cero va plegado al final.
+
+En Cupos, «Tapeo: quedan N · N pagos sin fecha» cuenta los regalos libres y los créditos. Es la
+regla de `cupo_tapeo` en `vigilar_canje.py` (check-mecanico): si cambia una, cambia la otra.
+
+`local/ejemplo-plata.js` es una planilla inventada, para las pruebas y para capturas sin datos de nadie.
