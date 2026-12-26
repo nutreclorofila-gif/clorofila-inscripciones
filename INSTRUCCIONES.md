@@ -721,6 +721,10 @@ Arriba de «Por edición» van dos bloques. Los arma `movimientosDePlata` en el 
 - **Falta que digas «entró»**: lo que tiene «sin verificar» o «Pendiente de aprobación» en «pago
   verificado», una transferencia de los últimos 7 días con esa columna vacía, un regalo
   «Pendiente» y la seña de un grupo marcada sin verificar.
+- **Quien se anotó con tarjeta y no pagó** (26/12) no va ahí ni suma a lo cobrado: sale en «Falta que
+  paguen» como «Se anotó con tarjeta, falta que pague». Es la fila con Mercado Pago, «sin verificar» y
+  sin comprobante, porque el formulario carga el monto antes del pago. Al poner el comprobante o
+  «Verificado» vuelve a contar. Lo decide `anotadoSinPagar`.
 - **Entró en los últimos 7 días**: inscripciones, cuotas y regalos, con el día que tiene la
   planilla. Un regalo usado y la cuota 1 no se repiten. Las señas y los saldos de grupos no están:
   la planilla no guarda qué día entraron, y la pantalla lo dice.

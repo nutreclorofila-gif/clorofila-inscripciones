@@ -207,6 +207,34 @@ caso(
   }
 );
 caso(
+  'quien se anotó por Mercado Pago y no pagó sale como «falta que pague» y no suma a lo cobrado',
+  '26/12: el formulario carga el monto antes de que la persona pague. Sin pago en Mercado Pago, la app lo contaba en lo cobrado y le pedía a Leo que dijera «entró»',
+  () => {
+    const e = armar('Curso de cocina — Noviembre 2026', 14, [
+      {nombre:'Pagó',monto:'12200',medio:'Mercado Pago (hasta 12 cuotas)',comprobante:'777'},
+      {nombre:'Tarjeta',monto:'12200',medio:'Mercado Pago (hasta 12 cuotas)',verificado:'sin verificar'}]);
+    const p = e.ediciones[0].personas.find(x => x.nombre === 'Tarjeta'), suyas = e.alertas.filter(a => /Tarjeta/.test(a.texto));
+    if (e.ediciones[0].recaudado !== 12200) return 'cobrado: ' + e.ediciones[0].recaudado;
+    if (p.estadoPago !== 'sin_pago' || p.enDuda) return p.estadoPago + ' / en duda ' + p.enDuda;
+    if (p.nota !== 'Se anotó con tarjeta, falta que pague') return p.nota;
+    if (e.ediciones[0].anotados !== 2) return 'dejó de contar en el cupo: ' + e.ediciones[0].anotados;
+    if (e.movimientos.falta.length) return 'en «Falta que digas entró»: ' + JSON.stringify(e.movimientos.falta);
+    return (suyas.length === 1 && suyas[0].nivel === 'media' && !/\$/.test(suyas[0].texto)) || JSON.stringify(suyas);
+  }
+);
+caso(
+  'un pago con comprobante, una transferencia o un posible duplicado siguen esperando que Leo diga «entró»',
+  '26/12: el arreglo del pago con tarjeta no puede esconder plata que sí hay que confirmar',
+  () => {
+    const e = armar('Curso de cocina — Noviembre 2026', 14, [
+      {nombre:'Uno',monto:'12200',medio:'Mercado Pago',comprobante:'778',verificado:'sin verificar'},
+      {nombre:'Dos',monto:'4800',medio:'transferencia',verificado:'sin verificar'},
+      {nombre:'Tres',monto:'12200',medio:'Mercado Pago',verificado:'sin verificar — posible duplicado de la fila 2'}]);
+    const n = e.alertas.filter(a => a.tipo === 'sin_verificar').length;
+    return (n === 3 && e.movimientos.falta.length === 3) || n + ' avisos / ' + e.movimientos.falta.length + ' en falta';
+  }
+);
+caso(
   'un "sí" no molesta',
   'marcar que está verificado tiene que ser lo normal, no disparar nada',
   () => {

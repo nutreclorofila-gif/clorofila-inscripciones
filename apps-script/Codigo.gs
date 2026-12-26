@@ -2270,6 +2270,19 @@ function aLaHora(hora) {
   return /^\d{1,2}(?:[:.]\d{2})?\s*(?:h|hs)?$/i.test(hora) ? ' a las ' + hora : ', ' + hora;
 }
 
+/**
+ * El formulario del curso carga el monto ANTES de que la persona pague. Con Mercado
+ * Pago, «sin verificar» y sin comprobante, todavía no hay ningún pago (26/12: la app
+ * sumaba esos $ 12.200 a lo cobrado y le pedía a Leo que dijera «entró»). Cuando
+ * paga, la fila pasa a tener comprobante o «Verificado» y vuelve a contar.
+ * Una transferencia sin comprobante no entra acá: esa puede estar hecha.
+ */
+function anotadoSinPagar(f) {
+  var medio = String(f.medioPago || '');
+  return /mercado\s*pago/i.test(medio) && !/GC-\d+/i.test(medio) && !String(f.comprobante || '').trim() &&
+    /^sin verificar/i.test(String(f.verificado || '').trim()) && !/duplicad/i.test(f.verificado);
+}
+
 function evaluarPago(f, ed) {
   var p = {
     nombre: f.nombre, email: f.email, celular: f.celular, horario: f.horario,
@@ -2288,6 +2301,13 @@ function evaluarPago(f, ed) {
   // cuotas; el aviso de precio viejo tiene que mirar este, el de la inscripción.
   p.primerPago = monto;
   p.saldo = 0;
+
+  if (monto && anotadoSinPagar(f)) {
+    p.monto = p.primerPago = null;
+    p.estadoPago = 'sin_pago';
+    p.nota = 'Se anotó con tarjeta, falta que pague';
+    return p;
+  }
 
   if (monto === null || monto === 0) {
     // Un invitado de Leo no paga: con «0» en el monto salía «El monto no se
