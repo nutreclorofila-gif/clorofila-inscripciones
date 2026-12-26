@@ -150,6 +150,11 @@
   .grupo .sub { font-size: 13px; color: var(--tenue); margin-top: 2px; }
   .grupo .dato { font-size: 14px; margin-top: 8px; }
   .grupo .dato b { font-weight: 600; }
+  .importe { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pie-nota { font-size: 12px; color: var(--tenue); padding: 8px 0 0; }
+  .por-confirmar { border-left: 3px solid var(--ambar); padding-left: 10px; }
+  .tapeo { background: var(--verde-fondo); border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; font-size: 14px; }
+  .tapeo.justo { box-shadow: inset 3px 0 0 var(--rojo); }
   .vacio-renglon { font-size: 13px; color: var(--tenue); padding: 10px 0; border-bottom: 1px solid var(--linea); overflow-wrap: anywhere; }
   .curso-renglon + .curso-renglon { border-top: 1px solid var(--linea); }
   .curso-renglon .cabeza { display: flex; align-items: center; gap: 10px; padding: 12px 14px; }
@@ -1212,6 +1217,18 @@
   }
 
   /* ---------- cupos ---------- */
+  /**
+   * Los que ya pagaron un tapeo y no eligieron fecha (regalos y créditos) van a ocupar
+   * lugares que la tarjeta muestra libres. Uno solo, no en cada fecha: no son de ninguna.
+   */
+  function renglonDeTapeo() {
+    var t = DATOS.tapeo;
+    if (!t || !t.sinFecha) return '';
+    return '<div class="tapeo' + (t.fechas && t.sinFecha >= t.quedan ? ' justo' : '') + '"><b>Tapeo:</b> ' +
+      (t.fechas ? 'quedan <b>' + t.quedan + '</b>' : 'sin fechas abiertas') +
+      ' · <b>' + t.sinFecha + '</b> ' + (t.sinFecha === 1 ? 'pago' : 'pagos') + ' sin fecha</div>';
+  }
+
   function vistaCupos() {
     var vigentes = DATOS.ediciones.filter(function (e) { return e.vigente; });
     var pasadas = DATOS.ediciones.filter(function (e) { return !e.vigente; });
@@ -1235,6 +1252,7 @@
       .concat(gruposEnCupos().filter(function (g) { return !grupoPaso(g); }).map(function (g) { return { t: g.fecha ? fechaLocal(g.fecha).getTime() : Infinity, html: tarjetaGrupoEnCupos(g) }; }));
     // Con la misma fecha va primero la edición (sort es estable).
     filas.sort(function (a, b) { return a.t === b.t ? 0 : (a.t < b.t ? -1 : 1); });
+    html += renglonDeTapeo();
     html += filas.map(function (f) { return f.html; }).join('');
     if (cursosLejos.length) {
       html += '<div class="seccion">Curso de cocina: grupos que empiezan más adelante (' + cursosLejos.length + ')</div>' +
@@ -1642,6 +1660,35 @@
     }).sort(function (a, b) { return a.t - b.t || a.i - b.i; }).map(function (x) { return x.e; });
   }
 
+  /**
+   * Arriba de Plata: qué espera el «entró» de Leo y qué entró en los últimos 7 días
+   * (26/12: es lo que pregunta en los chats). Un servidor viejo no lo manda: no se pinta.
+   */
+  function pagosRecientes() {
+    var m = DATOS.movimientos;
+    if (!m) return '';
+    var fila = function (x) {
+      return '<div class="persona"><div class="quien"><div class="nom">' + esc(x.nombre || '(sin nombre)') + '</div>' +
+        '<div class="sub">' + esc([x.dia ? diaCorto(x.dia) : '', x.medio, x.que].filter(Boolean).join(' · ')) + '</div></div>' +
+        '<span class="importe">' + (x.monto ? plata(x.monto) : '') + '</span></div>';
+    };
+    var total = m.entro.reduce(function (a, x) { return a + (x.monto || 0); }, 0);
+    return (m.falta.length ? '<div class="seccion">Falta que digas «entró» (' + m.falta.length + ')</div><div class="por-confirmar">' + m.falta.map(fila).join('') + '</div>' : '') +
+      '<div class="seccion">Entró en los últimos ' + m.dias + ' días' + (total ? ' · ' + plata(total) : '') + '</div>' +
+      (m.entro.length ? m.entro.slice(0, PAGOS_A_LA_VISTA).map(fila).join('') +
+        (m.entro.length > PAGOS_A_LA_VISTA ? '<details><summary>Ver ' + (m.entro.length - PAGOS_A_LA_VISTA) + ' más ▾</summary>' + m.entro.slice(PAGOS_A_LA_VISTA).map(fila).join('') + '</details>' : '')
+        : '<div class="vacio-renglon">No hay pagos anotados en estos días.</div>') +
+      '<div class="pie-nota">Sin las señas ni los saldos de grupos: la planilla no guarda qué día entraron.</div>';
+  }
+  var PAGOS_A_LA_VISTA = 6;
+  /** dd/mm/aaaa → «hoy», «ayer» o «lun 21/12». */
+  function diaCorto(dma) {
+    var f = diaDeTexto(dma);
+    if (!f) return '';
+    var n = Math.round((hoyAMedianoche() - f) / 86400000);
+    return n === 0 ? 'hoy' : n === 1 ? 'ayer' : DIAS_SEMANA[f.getDay()] + ' ' + f.getDate() + '/' + (f.getMonth() + 1);
+  }
+
   function vistaPlata() {
     // También el curso que ya empezó y se sigue pagando en cuotas (cobrando):
     // cerró la inscripción, pero todavía hay plata por cobrar ahí.
@@ -1660,6 +1707,7 @@
         '</div>' +
       '</div></div>';
 
+    html += pagosRecientes();
     html += '<div class="seccion">Por edición</div>';
     // Leo, 17/12: los grupos sin nadie anotado salían uno por uno con «$ 0».
     // Van juntos en un renglón al final; en Cupos están enteros.
@@ -1673,9 +1721,6 @@
           (e.porVencer ? ' · más adelante ' + plata(e.porVencer) : '') + '</div></div>' +
         '<span style="font-weight:700;font-variant-numeric:tabular-nums">' + plata(e.recaudado) + '</span></div>';
     }).join('') || (vacias.length ? '' : '<div class="vacio">No hay ediciones vigentes.</div>');
-    if (vacias.length) {
-      html += '<div class="vacio-renglon">Sin anotados todavía: ' + vacias.map(function (e) { return esc(nombreEnPlata(e)); }).join(' · ') + '</div>';
-    }
 
     var pendientes = [];
     vigentes.forEach(function (e) {
@@ -1738,9 +1783,10 @@
           : '');
     }
 
-    html += '<div class="seccion">Tikzet</div>' +
-      // Con 0 entradas en lo que viene, la tarjeta con ceros no dice nada: un renglón.
-      (!t.entradas ? '<div class="vacio-renglon">Sin entradas en lo que viene.</div>' :
+    // Lo que está en cero no alarga la pantalla: va plegado al final (26/12).
+    var enCero = (vacias.length ? '<div class="vacio-renglon">Sin anotados todavía: ' + vacias.map(function (e) { return esc(nombreEnPlata(e)); }).join(' · ') + '</div>' : '') +
+      (t.entradas ? '' : '<div class="vacio-renglon">Tikzet: sin entradas en lo que viene.</div>');
+    html += (!t.entradas ? '' : '<div class="seccion">Tikzet</div>' +
       '<div class="tarjeta"><div style="padding:14px">' +
         '<div class="cifra"><span class="grande">' + t.entradas + '</span>' +
         '<span class="de">' + (t.entradas === 1 ? 'entrada' : 'entradas') + '</span>' +
@@ -1759,7 +1805,7 @@
       }).join('') +
       (t.historico.entradas
         ? '<div class="sub" style="font-size:13px;color:var(--tenue);padding:10px 0">' +
-          'En ediciones que ya pasaron: ' + t.historico.entradas + ' entradas más, ' +
+          'Tikzet, en ediciones que ya pasaron: ' + t.historico.entradas + ' entradas más, ' +
           plata(t.historico.recaudado) +
           // Sin esta aclaración, un total al que le faltan ventas se lee como si
           // fuera todo lo que Tikzet trajo.
@@ -1767,7 +1813,8 @@
             ? ' — y ' + t.historico.sinMonto + (t.historico.sinMonto === 1 ? ' sin su monto cargado' : ' sin su monto cargado') +
               ', así que falta plata en esa cuenta.'
             : '.') + '</div>'
-        : '');
+        : '') +
+      (enCero ? '<details><summary>Lo que está en cero ▾</summary>' + enCero + '</details>' : '');
     return html;
   }
 
