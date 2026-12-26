@@ -511,11 +511,34 @@ caso(
 );
 
 console.log('\n--- 14. El revisor de lo que ve Leo ---');
-const { revisar } = require('./revisar-app.js');
+const { revisar, montosALaVista, corridaDeLaNoche } = require('./revisar-app.js');
 // El Detalle nombra otra fila antes (22/10: «pagó, Noviembre fila 3»), como en la planilla real.
 const rec = (texto) => ({ tipo: 'recordatorio', texto: texto,
   detalle: 'Lo hace: Inscripciones. Ya pagó, Noviembre fila 3. Cuando esté, poné Hecho. En la pestaña "Recordatorios", fila 9.' });
 const marcados = (textos) => revisar({ alertas: textos.map(rec) }).map((h) => h.que);
+
+// 25/12: lo que hasta ahora encontraba Leo mirando el celular.
+caso('el revisor lista lo que está en rojo, para ver si ya se resolvió', 'tres avisos rojos que vio Leo ya estaban resueltos', () => {
+  const al = (nivel, tipo) => revisar({ alertas: [{ nivel, tipo, texto: 'Fulana Prueba: pago en duda', detalle: 'x' }] }).length;
+  const r = [al('alta', 'pago'), al('media', 'pago'), al('alta', 'recordatorio')].join();
+  return r === '1,0,0' || r;
+});
+caso('el revisor ve un mail o un historial pegado en un aviso, y no imprime el mail', '24/12: viajaba al teléfono', () => {
+  const al = (detalle, texto) => revisar({ alertas: [{ nivel: 'media', tipo: 'x', texto: texto || 'Aviso', detalle }] });
+  return (al('Mail: visita@ejemplo.com').length === 1 && al('nota '.repeat(150)).length === 1 && al('nota corta').length === 0 &&
+    !/ejemplo/.test(JSON.stringify(al('', 'de visita@ejemplo.com')))) || JSON.stringify(al('Mail: visita@ejemplo.com'));
+});
+caso('el revisor ve importes en la pantalla, con y sin signo, y no se confunde con fechas', 'los montos van solo en Plata', () => {
+  const n = (t) => montosALaVista({ Tareas: '<div>' + t + '</div>' }).length;
+  const r = [n('saldo 22.560'), n('pagar $ 500'), n('lun 28/12/2026 a las 18.30'), n('cuota 2 de 3')].join();
+  return r === '1,1,0,0' || r;
+});
+caso('el revisor avisa si las pruebas de la noche fallaron, no corrieron o no terminaron', '24/12: fallaron y no se enteró nadie', () => {
+  const D = 86400000, n = (t, dias) => corridaDeLaNoche(t, 100 * D - (dias || 0) * D, 100 * D).length;
+  const r = [n('415/415 mutaciones detectadas'), n('405/408 mutaciones detectadas'), n('24/12 03:30 no corrí: hay cambios sin guardar'), n('algo a medias'),
+    n(null), n('415/415 mutaciones detectadas', 4), n('no pude aplicarla\n415/415 mutaciones detectadas')].join();
+  return r === '0,1,1,1,1,1,1' || r;
+});
 caso(
   'el revisor marca los seguimientos de chats cargados como Pendiente',
   '22/10: pasaron ocho («¿compró…?», «esperar respuesta», «(IG)», «audios sin escuchar»…) y Leo los veía en la app',

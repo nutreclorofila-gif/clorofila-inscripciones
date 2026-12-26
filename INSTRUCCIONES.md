@@ -689,6 +689,11 @@ card con Estado «Anulada», «Cancelada», «Devuelta» o «Reembolsada» no se
 
 ## Revisar lo que ve Leo
 
+Desde el 25/12 `local/revisar-app.js` mira además lo que hasta ese día encontraba Leo en el
+celular: qué está en rojo (para confirmar si ya se resolvió), mails o historiales pegados en un
+aviso, importes fuera de Plata y cómo salieron las pruebas largas de la noche. Lo corre la rutina
+«Check inscripciones» a las 10 y a las 18, y también `desplegar.sh` al final.
+
 `node local/revisar-app.js` pide a la app real lo que hoy le muestra a Leo y lista lo que se ve
 raro, con la fila de la Master y el arreglo: restricciones con texto de trámite, recordatorios
 Pendiente que son seguimiento de un chat o un trámite de una sesión, como «verificar su celular» (van Delegado), avisos que nombran Tally, textos largos

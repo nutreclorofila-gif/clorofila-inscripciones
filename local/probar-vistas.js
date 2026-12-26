@@ -1368,6 +1368,7 @@ console.log('\n--- Tareas: recordatorios de la planilla y To Do ---');
   chequear('los importes sin signo también se sacan de los títulos',
     uiT.sinMontos('Factura (tapeo 14/12, $27.600: seña 5.040 + saldo 22.560)') === 'Factura (tapeo 14/12, un monto: seña + saldo)' &&
     uiT.sinMontos('Cuota de 4.800 y total: 12.200,50') === 'Cuota y total', uiT.sinMontos('Factura (tapeo 14/12, $27.600: seña 5.040 + saldo 22.560)') + ' / ' + uiT.sinMontos('Cuota de 4.800 y total: 12.200,50'));
+  chequear('«unos 8.800 pesos» también es un importe', uiT.sinMontos('Tarjeta: tener unos 8.800 pesos antes del lunes') === 'Tarjeta: tener un monto antes del lunes' && uiT.sinMontos('3 personas y 20 pesosos') === '3 personas y 20 pesosos', uiT.sinMontos('Tarjeta: tener unos 8.800 pesos antes del lunes'));
   chequear('y lo que no es plata queda igual', ['1.200 folletos', 'pagar el 12/12', 'cuota 2 de 3', 'Factura 2027', 'cuota 1.º de marzo'].every(x => uiT.sinMontos(x) === x), '');
   const curso = { id: 'c1', titulo: 'Curso', subtitulo: 'Marzo (Jueves)', edicion: 'Curso — Marzo', cupo: 14, anotados: 4, quedan: 10, restricciones: [], abierta: true };
   const enMarzo = new Date(2099, 2, 1).getTime();

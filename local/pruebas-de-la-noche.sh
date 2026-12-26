@@ -2,7 +2,10 @@
 # Pruebas largas (mutaciones, ~15 min) una vez por noche, en vez de después de
 # cada publicación (20/12, mejoras de Leo: «rápidas en cada publicación»).
 # Cada publicación sigue pasando por verificar.sh. Si esto encuentra algo,
-# lo anota en los hechos de la secretaria para que lo vea el chat de la app.
+# queda en local/ultima-corrida-larga.txt y lo dice revisar-app.js, que corre la
+# rutina «Check inscripciones» de día. A los hechos NO llega desde acá: macOS no deja
+# que launchd entre a Documentos (24/12: falló y no se enteró nadie). Se intenta igual
+# para cuando se corre a mano.
 export PATH="/Users/leonardolemes/.nvm/versions/node/v24.17.0/bin:/usr/bin:/bin:$PATH"
 cd "$(dirname "$0")/.."
 SALIDA=local/ultima-corrida-larga.txt

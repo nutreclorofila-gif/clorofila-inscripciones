@@ -103,7 +103,55 @@ function revisar(est) {
       'El nombre tiene que terminar en la fecha (dd/mm/aaaa) o en el mes («Octubre 2026»).');
   });
 
+  // 7) Un mail en un texto: solo va en el contacto de cada persona. El 24/12 un aviso
+  //    llevaba al teléfono el mail y todo el historial de una charla.
+  (est.alertas || []).forEach((a) => {
+    if (/@[\w-]+\.\w/.test(a.texto + ' ' + a.detalle)) {
+      add(`Aviso con un mail a la vista: «${a.texto.slice(0, 100)}»`, 'texto que arma la app', 'Avisar a la sesión de la app ([PEDIDO]).');
+    }
+    // Leo, 17/12: «es larguísimo cuando entro». Un detalle así es un historial pegado.
+    if (String(a.detalle || '').length > 700) {
+      add(`Aviso con un detalle larguísimo (${a.detalle.length} letras): «${a.texto.slice(0, 100)}»`, 'la nota de donde sale (la fila está al final del detalle)',
+        'Dejar adelante lo último en una o dos frases, separado del resto con « — » y la fecha.');
+    }
+  });
+
+  // 8) En rojo solo lo que sigue sin resolver. Leo lo encontró ya resuelto tres veces
+  //    (Pagos en duda del 14/12 y el 20/12, visita sin día del 24/12).
+  (est.alertas || []).filter((a) => a.nivel === 'alta' && a.tipo !== 'recordatorio').forEach((a) => {
+    add(`En rojo: «${a.texto.slice(0, 120)}»`, (/En la pestaña [^.]*|fila \d+/.exec(a.detalle || '') || ['ver el detalle en la app'])[0],
+      'Buscar a la persona con hechos.py: si ya se resolvió, corregir el Estado en la Master. Si sigue vigente está bien en rojo: no tocar ni avisarle a Leo por esto.');
+  });
+
   return hallazgos;
+}
+
+/** Los importes van solo en Plata: se mira la pantalla ya dibujada, no los datos. */
+function montosALaVista(vistas) {
+  const hallazgos = [];
+  Object.keys(vistas).forEach((n) => {
+    (vistas[n].replace(/<[^>]+>/g, '|').match(/[^|]{0,60}(?:\$\s?\d|\b\d{1,3}\.\d{3}\b)[^|]{0,20}/g) || []).forEach((m) => {
+      hallazgos.push({ que: tapar(`Importe a la vista en ${n}: «${m.trim()}»`), donde: 'texto escrito a mano (To Do, recordatorio o nota)',
+        arreglo: 'Sacar el importe del título. Si está bien escrito y se ve igual, avisar a la sesión de la app ([PEDIDO]).' });
+    });
+  });
+  return hallazgos;
+}
+
+/**
+ * Cómo salió la última corrida larga de la noche. launchd no puede escribir en
+ * Documentos (macOS se lo niega), así que el aviso a los hechos se perdía: el 24/12
+ * falló y no se enteró nadie. El resultado queda en el proyecto y se lee desde acá.
+ */
+function corridaDeLaNoche(texto, modificado, ahora) {
+  const mal = (que) => [{ que, donde: 'local/ultima-corrida-larga.txt', arreglo: 'Avisar a la sesión de la app ([PEDIDO]). No es un problema de los datos ni para Leo.' }];
+  if (texto === null) return mal('Las pruebas largas de la noche no dejaron resultado');
+  const dias = (ahora - modificado) / 86400000;
+  if (dias > 3) return mal(`Las pruebas largas de la noche no corren desde hace ${Math.floor(dias)} días`);
+  if (/^\d+\/\d+ [\d:]+ no corrí/.test(texto)) return mal('Las pruebas largas de la noche no corrieron: había cambios sin guardar');
+  const m = /(\d+)\/(\d+) mutaciones detectadas/.exec(texto);
+  if (!m || m[1] !== m[2] || /no pude aplicarla/.test(texto)) return mal('Las pruebas largas de la noche encontraron un problema: ' + (m ? m[0] : 'no terminaron'));
+  return [];
 }
 
 if (require.main === module) (async () => {
@@ -113,7 +161,12 @@ if (require.main === module) (async () => {
   const r = await fetch(URL_API + '?formato=json&pin=' + encodeURIComponent(PIN));
   const d = JSON.parse(await r.text());
   if (!d.ok) { console.log('La app respondió con error: ' + d.error); process.exit(2); }
-  const h = revisar(d.estado);
+  const ui = require('./ui.js').cargarUI(d.estado);
+  const LARGA = path.join(__dirname, 'ultima-corrida-larga.txt');
+  const hay = fs.existsSync(LARGA);
+  const h = revisar(d.estado)
+    .concat(montosALaVista({ Hoy: ui.vistaInicio(), Tareas: ui.vistaTareas(), Cupos: ui.vistaCupos(), Regalos: ui.vistaRegalos(), Gente: ui.vistaGente('') }))
+    .concat(corridaDeLaNoche(hay ? fs.readFileSync(LARGA, 'utf8') : null, hay ? fs.statSync(LARGA).mtimeMs : 0, Date.now()));
   if (process.argv.includes('--json')) console.log(JSON.stringify(h, null, 1));
   else if (!h.length) console.log('La app se ve bien: nada raro en lo que le muestra a Leo.');
   else {
@@ -123,4 +176,4 @@ if (require.main === module) (async () => {
   process.exit(h.length ? 1 : 0);
 })().catch((e) => { console.log('No pude revisar la app: ' + e.name); process.exit(2); });
 
-module.exports = { revisar, SEGUIMIENTO, DEUDA, TRAMITE_DE_SESION };
+module.exports = { revisar, montosALaVista, corridaDeLaNoche, SEGUIMIENTO, DEUDA, TRAMITE_DE_SESION };

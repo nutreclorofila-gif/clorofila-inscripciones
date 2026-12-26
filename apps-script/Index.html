@@ -1883,9 +1883,11 @@
   // 22/12: «seña 5.040 + saldo 22.560», sin el signo, también se veía en Tareas.
   // Solo después de una palabra de plata: «1.200 folletos» o un año no son montos.
   var MONTO_SUELTO = /(^|[^a-záéíóúñ])(señas?|saldos?|cuotas?|total|precio|pago|pagó|pagar|cobrar|debe|falta|faltan)(\s+(?:de|por))?\s*:?\s+\d{1,3}(?:\.\d{3})+(?:,\d+)?(?![\d.])/gi;
+  // 25/12: «tener unos 8.800 pesos».
+  var MONTO_EN_PALABRAS = /(?:\b(?:unos|unas)\s+)?\d[\d.,]*\s+(?:pesos|d[oó]lares|reales)(?![a-záéíóúñ])/gi;
   function sinMontos(t) {
     return String(t || '').replace(new RegExp('\\s*\\(\\s*' + MONTO + '\\s*\\)', 'g'), '').replace(new RegExp(MONTO, 'g'), 'un monto')
-      .replace(MONTO_SUELTO, '$1$2');
+      .replace(MONTO_SUELTO, '$1$2').replace(MONTO_EN_PALABRAS, 'un monto');
   }
 
   /* ---------- tareas ---------- */

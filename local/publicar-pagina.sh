@@ -90,10 +90,13 @@ for f in "${ARCHIVOS[@]}"; do cp "web/$f" "$TMP/gh-pages/$f"; done
 git -C "$TMP/gh-pages" add "${ARCHIVOS[@]}"
 git -C "$TMP/gh-pages" commit -q -m "$(git log -1 --format=%s)" \
   -m "Página generada desde el commit $(git rev-parse --short HEAD) de main."
-git -C "$TMP/gh-pages" push -q "$REMOTO" HEAD:gh-pages
+# Con tope: el 25/12 GitHub recibió la página, no contestó y esto quedó colgado una
+# hora y media. Si se corta no se da por perdido: abajo se compara con lo publicado.
+CON_TOPE=(-c http.lowSpeedLimit=100 -c http.lowSpeedTime=40)
+git "${CON_TOPE[@]}" -C "$TMP/gh-pages" push -q "$REMOTO" HEAD:gh-pages || echo "  la subida se cortó: miro si llegó igual"
 
 # Comprobación: lo que quedó publicado es lo que hay acá.
-git fetch -q "$REMOTO" gh-pages
+git "${CON_TOPE[@]}" fetch -q "$REMOTO" gh-pages
 if ! gh_pages_igual; then
   echo "★ Subí la página pero gh-pages no quedó igual a web/ (index.html, manifest o íconos). Revisalo antes de seguir."
   exit 1
