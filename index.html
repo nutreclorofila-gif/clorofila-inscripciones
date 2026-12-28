@@ -1746,7 +1746,8 @@
     var gc = (DATOS.giftCards || []).filter(function (g) { return !g.anulada; });
     var pendGift = gc.filter(function (g) { return g.pendiente && !g.usada; });
     var sinUsar = giftSinUsar();
-    var cobradas = gc.length - pendGift.length;
+    // La que regaló Clorofila está sin usar, pero nadie la pagó: ni vendida ni cobrada.
+    var cobradas = gc.filter(function (g) { return !g.deLaCasa && (g.usada || !g.pendiente); }).length;
     if (gc.length) {
       html += '<div class="seccion">Gift cards</div>' +
         '<div class="tarjeta"><div style="padding:14px">' +
@@ -1756,7 +1757,7 @@
           // mostrar cero como si fuera un dato medido es peor que no mostrarlo.
           (r.giftSinMonto ? ''
             : '<span class="quedan"><b>' +
-              plata(sinUsar.reduce(function (a, g) { return a + (g.monto || 0); }, 0)) +
+              plata(sinUsar.reduce(function (a, g) { return a + (g.deLaCasa ? 0 : g.monto || 0); }, 0)) +
               '</b>cobrado por adelantado</span>') +
           '</div>' +
           '<div class="pie"><span>' + cobradas + (cobradas === 1 ? ' vendida' : ' vendidas') + ' en total</span>' +
@@ -1767,7 +1768,7 @@
         (sinUsar.length ? '<details><summary>Ver el importe de cada uno ▾</summary>' : '') + sinUsar.map(function (g) {
           return '<div class="persona"><div class="quien">' +
             '<div class="nom">' + esc(g.nombre || '(sin nombre)') + '</div>' +
-            '<div class="sub">' + esc([g.actividad || '', g.deQuien ? 'la compró ' + g.deQuien : '', g.estado]
+            '<div class="sub">' + esc([g.actividad || '', g.deLaCasa ? 'la regaló Clorofila, no suma a lo cobrado' : g.deQuien ? 'la compró ' + g.deQuien : '', g.estado]
               .filter(Boolean).join(' · ')) + '</div></div>' +
             '<span style="font-weight:600">' + (g.monto ? plata(g.monto) : '') + '</span></div>';
         }).join('') + (sinUsar.length ? '</details>' : '') +
