@@ -725,6 +725,9 @@ Arriba de «Por edición» van dos bloques. Los arma `movimientosDePlata` en el 
   paguen» como «Se anotó con tarjeta, falta que pague». Es la fila con Mercado Pago, «sin verificar» y
   sin comprobante, porque el formulario carga el monto antes del pago. Al poner el comprobante o
   «Verificado» vuelve a contar. Lo decide `anotadoSinPagar`.
+- **Una gift card que regaló Clorofila** (28/12) no es una venta: no suma a lo cobrado, ni a las
+  vendidas, ni a «entró». Sigue «sin usar» en Regalos y en Plata. Se reconoce porque «Comprada por»
+  empieza con «Clorofila», así que hay que cargarla así. Lo decide `laRegaloClorofila`.
 - **Entró en los últimos 7 días**: inscripciones, cuotas y regalos, con el día que tiene la
   planilla. Un regalo usado y la cuota 1 no se repiten. Las señas y los saldos de grupos no están:
   la planilla no guarda qué día entraron, y la pantalla lo dice.

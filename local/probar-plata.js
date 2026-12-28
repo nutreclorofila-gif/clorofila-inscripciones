@@ -1042,6 +1042,12 @@ caso(
     const r = cuales(eM.movimientos.falta);
     return r === 'Pablo/2600/26/12//Regalo GC-905 Beto/2600/25/12/Transferencia/Cena y taller de tapeo Fabio/4800/14/12/Transferencia/Curso de cocina Grupo/5000///Seña del grupo' || r;
   });
+  caso('una gift card que regaló Clorofila no es plata que entró ni que falte confirmar', 'nadie la pagó: «Comprada por» empieza con Clorofila', () => {
+    const suya = eM.giftCards.filter(g => g.codigo === 'GC-907')[0];
+    if (!suya || suya.usada || !suya.deLaCasa) return 'tiene que seguir en la lista, sin usar y marcada como de la casa: ' + JSON.stringify(suya);
+    if (eM.giftCards.filter(g => g.deLaCasa).length !== 1) return 'marcó como de la casa a una que sí se pagó';
+    return !/GC-907/.test(JSON.stringify(eM.movimientos)) || 'figura en los movimientos de plata';
+  });
   caso('del medio de pago no viaja el número de cuenta', 'la celda se escribe a mano', () => !/000111222/.test(JSON.stringify(eM)) || 'viajó la cuenta');
   caso('los lugares de tapeo ya pagos siguen la regla de vigilar_canje.py', 'para dos = 2, otro monto de 2.600 = 1, 2.700 no, crédito = 1', () => {
     const r = JSON.stringify(eM.tapeo);

@@ -1915,6 +1915,7 @@ function leerGiftCards(filas) {
       credito: credito ? credito[1].toLowerCase() : '',
       nombre: quien,
       deQuien: deQuien,
+      deLaCasa: laRegaloClorofila(deQuien),
       email: correo,
       actividad: actividad,
       monto: monto,
@@ -1950,6 +1951,15 @@ function estaUsada(texto) {
   if (!t) return false;
   if (/^(no|sin usar|sin canjear|no usada|pendiente|vigente|activa|disponible)/.test(t)) return false;
   return /^(s[ií]|x)$/.test(t) || /(usad|canjead|entregad|cobrad)/.test(t);
+}
+
+/**
+ * ¿La regaló Clorofila? «Comprada por» empieza con «Clorofila» («Clorofila (regalo
+ * por…)»). La tarjeta vale y ocupa un lugar cuando se use, pero nadie la pagó: no es
+ * una venta ni plata cobrada (28/12).
+ */
+function laRegaloClorofila(deQuien) {
+  return /^clorofila[\s(,:.]/i.test(String(deQuien || '').trim() + ' ');
 }
 
 /**
@@ -2467,7 +2477,7 @@ function movimientosDePlata(filas, ediciones, cuotas, gift, eventos, hoy) {
     }
   });
   (gift || []).forEach(function (g) {
-    if (g.anulada || !g.monto) return;
+    if (g.anulada || g.deLaCasa || !g.monto) return;
     var x = { nombre: g.deQuien || g.nombre, monto: g.monto, dia: g.comprada, medio: '', que: ('Regalo ' + g.codigo).trim() };
     if (g.pendiente) falta.push(x); else if (reciente(g.comprada)) entro.push(x);
   });

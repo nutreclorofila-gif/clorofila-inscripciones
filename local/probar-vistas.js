@@ -578,6 +578,25 @@ console.log('\n--- La tarjeta abierta de Cupos ---');
       !/Nora Inventada/.test(cu + secc) && !/Nora Inventada/.test(pl) && conAnulada.resumen.giftSinUsar === 1 && /1 vendida en total/.test(pl) && pl.indexOf(uc.plata(5200)) === -1);
   }
 
+  // 28/12: la que regaló la casa sumaba como vendida y como cobrada.
+  {
+    const conCasa = conGift(HGC.concat('Monto'), [
+      ['GC-941', 'Taller de tapeo', 'Sara Inventada', 'sara@ejemplo.com', '01/07/2026', 'Olga Inventada', '', 'Libre', '', '', '1000'],
+      ['GC-942', 'Taller de tapeo', 'Tito Inventado', 'tito@ejemplo.com', '01/07/2026', 'Pablo Inventado', '', 'Usada', 'Pablo Inventado', '20/08/2026', '2000'],
+      ['GC-943', 'Otro monto', 'Clorofila (regalo por un cambio de fecha)', '', '01/07/2026', 'Regalada Inventada', '', 'Libre', '', '', '500'],
+      ['GC-944', 'Taller de tapeo', 'Ana de Clorofila', 'ana@ejemplo.com', '01/07/2026', 'Lía Inventada', '', 'Libre', '', '', '3000']]);
+    probarEstado('Gift cards con una que regaló la casa', conCasa);
+    const uk = cargarUI(conCasa), pk = seccion(uk.vistaPlata());
+    const chk = (nombre, ok) => {
+      if (ok) { corridos++; console.log('  ok  ' + nombre); }
+      else { fallas++; console.log('  FALLA ' + nombre + '\n        la sección quedó: ' + pk.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 400)); }
+    };
+    chk('la que regaló la casa no suma a lo cobrado, y la de quien solo menciona a Clorofila sí', pk.indexOf(uk.plata(4000) + '</b>cobrado por adelantado') !== -1);
+    chk('ni cuenta como vendida', /3 vendidas en total/.test(pk));
+    chk('pero sigue sin usar, en Plata y en Regalos', /class="grande">3<\/span><span class="de">sin usar/.test(pk) && /Sin usar \(3\)/.test(uk.vistaRegalos()) && /Regalada Inventada/.test(uk.vistaRegalos()));
+    chk('y en la lista dice que la regaló Clorofila', /la regaló Clorofila, no suma a lo cobrado/.test(pk) && !/la compró Clorofila/.test(pk));
+  }
+
   // Pendientes de pago (Estado «Pendiente»): no suman a lo cobrado ni a las sin
   // usar, y salen aparte con comprador, qué regala e importe.
   {

@@ -27,7 +27,9 @@ module.exports = function (hoy) {
         ['GC-903', 'Otro monto', 'Luis Ejemplo', '', dia(-30), 'Marta Ejemplo', '', 'Libre', '', '', '2.600', 'x'],
         ['GC-904', 'Otro monto', 'Nora Ejemplo', '', dia(-30), 'Omar Ejemplo', '', 'Libre', '', '', '2.700', 'x'],
         ['GC-905', 'Taller de tapeo', 'Pablo Ejemplo', '', dia(0), 'Rita Ejemplo', '', 'Pendiente', '', '', '2.600', ''],
-        ['GC-906', 'Taller de tapeo', 'Prueba Ejemplo', '', dia(0), 'Prueba Ejemplo', '', 'Anulada', '', '', '2.600', '']],
+        ['GC-906', 'Taller de tapeo', 'Prueba Ejemplo', '', dia(0), 'Prueba Ejemplo', '', 'Anulada', '', '', '2.600', ''],
+        // La regaló la casa: hay tarjeta por usar, pero nadie la pagó.
+        ['GC-907', 'Otro monto', 'Clorofila (regalo por un cambio de fecha)', '', dia(-1), 'Sol Ejemplo', '', 'Libre', '', '', '500', 'x']],
       'Pagos en cuotas': [['Alumno', 'Email', 'Grupo', 'Cuota', 'Monto', 'Fecha de pago', 'Medio', 'Comprobante', 'Estado', 'Observaciones'],
         ['Sara Ejemplo', '', 'Jueves', '1', '4800', dia(-2), 'transferencia', '', 'Pagada', ''],
         ['Sara Ejemplo', '', 'Jueves', '2', '4800', dia(-5), 'Abitab / RedPagos', '', 'Pagada', ''],
