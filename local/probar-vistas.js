@@ -820,10 +820,11 @@ console.log('\n--- Solapa Grupos (Eventos y empresas) ---');
       ed('v1', 'Taller de Helados', 2, 3, 0, 12), ed('v2', 'Cena y taller de tapeo', 2, 4, 1, 12), ed('v3', 'Taller de Helados', 2, 5, 11, 12),
       ed('v4', 'Taller de Pan Sin Gluten con Masa Madre', 2, 16, 12, 12), ed('v5', 'Curso de Quesos Vegetales', 2, 17, 13, 12), ed('v6', 'Taller de Alfajores Veganos y Sin Gluten', 2, 25, 2, null),
       cu('c1', 'Marzo (Jueves 10-12h)', 4), cu('c2', 'Marzo (Miércoles 19-21h)', 3),
+      ed('v7', 'Taller de Hongos', 3, 10, 1, 12),
       ed('viejo', 'Taller Cerrado', 2, 20, 5, 12, { vigente: false }), Object.assign({}, ed('ya', 'Taller Pronto', 2, 1, 7, 12), { inicio: enDias(3).toISOString(), fecha: enDias(3).toISOString() })] }));
     const h = uv.comoVienen(), t = h.replace(/<\/(span|button|div|b)>/g, ' ').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
     const dia = (m, d) => ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][new Date(an, m - 1, d).getDay()] + ' ' + d;
-    chk('«Cómo vienen» separa talleres y curso por mes, con el total de anotados de cada uno', /Talleres de febrero 39 anotados/.test(t) && /Curso de marzo 7 anotados/.test(t) && t.indexOf('Talleres de febrero') < t.indexOf('Curso de marzo'), t);
+    chk('«Cómo vienen» separa talleres y curso por mes, con el total de anotados de cada uno', /Talleres de febrero 39 anotados/.test(t) && /Curso de marzo 7 anotados/.test(t) && /Talleres de marzo 1 anotado Hongos/.test(t) && t.indexOf('Talleres de febrero') < t.indexOf('Curso de marzo'), t);
     chk('las dos fechas de un taller van en el mismo renglón, cada una con anotados y libres',
       t.indexOf('Helados ' + dia(2, 3) + ' · 0 de 12 12 libres ' + dia(2, 5) + ' · 11 de 12 1 libre Tapeo ' + dia(2, 4) + ' · 1 de 12 11 libres') !== -1, t);
     chk('dice Lleno, los de más y el cupo sin cargar', /Pan \S+ 16 · 12 de 12 Lleno/.test(t) && /Quesos Vegetales \S+ 17 · 13 de 12 1 de más/.test(t) && /Alfajores \S+ 25 · 2 cupo sin cargar/.test(t), t);
