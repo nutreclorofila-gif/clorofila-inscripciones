@@ -278,6 +278,7 @@
   .vi-mes span { color: var(--tenue); font-variant-numeric: tabular-nums; }
   .vi-fila { display: flex; align-items: center; gap: 8px; padding: 0 12px; border-top: 1px solid var(--linea); }
   .vi-nom { flex: 1 1 0; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+  .vi-nom small { display: block; font-size: 12px; color: var(--tenue); }
   .vi-fechas { flex: 0 0 auto; max-width: calc(100% - 76px); display: flex; flex-wrap: wrap; justify-content: flex-end; }
   .vi-fecha { min-height: 48px; width: 113px; padding: 5px 0; font: inherit; font-size: 13px; line-height: 1.35; text-align: left; white-space: nowrap;
               color: var(--tenue); background: none; border: 0; cursor: pointer; font-variant-numeric: tabular-nums; }
@@ -1233,15 +1234,27 @@
       return '<div class="tarjeta vienen"><div class="vi-mes"><b>' + (b.curso ? 'Curso de ' : 'Talleres de ') + b.mes + '</b><span>' +
           b.anotados + (b.anotados === 1 ? ' anotado' : ' anotados') + '</span></div>' +
         b.filas.map(function (r) {
-          return '<div class="vi-fila"><span class="vi-nom">' + esc(r.nombre) + '</span><span class="vi-fechas">' + r.fechas.map(function (x) {
+          var t = r.fechas.map(function (x) { return tapeoDe(x.e); }).filter(Boolean)[0];
+          return '<div class="vi-fila"><span class="vi-nom">' + esc(r.nombre) + (t ? '<small>' + t.paraVender + ' para vender</small>' : '') + '</span><span class="vi-fechas">' + r.fechas.map(function (x) {
             var dia = x.e.fechaEsMes ? '' : DIAS_SEMANA[x.f.getDay()] + ' ' + x.f.getDate();
             return '<button class="vi-fecha' + (dia ? '' : ' sola') + '" type="button" data-abrir="' + esc(x.e.id) + '">' + lugaresCortos(x.e, dia) + '</button>';
           }).join('') + '</span></div>';
         }).join('') + '</div>';
     }).join('');
   }
+  /**
+   * El tapeo de esta fecha, si hay pagos sin fecha que van a ocupar lugares: ahí «11 libres»
+   * en cada una se leía como 22 para vender y son 11 entre las dos (29/12). Si no, null.
+   */
+  function tapeoDe(e) {
+    var t = DATOS.tapeo;
+    return t && t.sinFecha && t.ids && t.ids.indexOf(e.id) !== -1 && e.quedan > 0 ? t : null;
+  }
+  /** ¿Se le puede vender un lugar a alguien más en esta fecha? */
+  function hayLugar(e) { var t = tapeoDe(e); return t ? t.paraVender > 0 : e.quedan > 0; }
   /** «mié 3 · 0 de 12» y abajo «12 libres»; o «Lleno», los de más, o el cupo sin cargar. */
   function lugaresCortos(e, dia) {
+    if (tapeoDe(e)) return '<span>' + (dia ? dia + ' · ' : '') + '<b' + (e.anotados > 0 ? ' class="hay"' : '') + '>' + e.anotados + ' de ' + e.cupo + '</b></span>';
     return '<span>' + (dia ? dia + ' · ' : '') + '<b' + (e.anotados > 0 ? ' class="hay"' : '') + '>' + e.anotados + (e.cupo === null ? '' : ' de ' + e.cupo) + '</b></span><span>' +
       (e.cupo === null ? 'cupo sin cargar' : e.quedan > 0 ? e.quedan + (e.quedan === 1 ? ' libre' : ' libres')
         : e.quedan === 0 ? '<b>Lleno</b>' : '<b>' + Math.abs(e.quedan) + ' de más</b>') + '</span>';
@@ -1274,12 +1287,13 @@
       que = e.titulo;
       if (e.fechaEsMes) que += ' · ' + (e.subtitulo || e.edicion);
       estado = e.cupo === null ? e.anotados + ' anotados'
+             : tapeoDe(e) ? e.anotados + ' de ' + e.cupo + ' · <b>' + tapeoDe(e).paraVender + ' para vender</b>' + entreFechas(tapeoDe(e))
              : e.quedan > 0 ? e.anotados + ' de ' + e.cupo + ' · <b>' + e.quedan + (e.quedan === 1 ? ' libre' : ' libres') + '</b>'
              : e.quedan === 0 ? '<b>Lleno</b>' : '<b>' + Math.abs(e.quedan) + ' de más</b>';
       var r = (e.restricciones || []).length;
       if (r) marcas.push(r === 1 ? '1 restricción' : r + ' restricciones');
       var esperan = (DATOS.espera || []).filter(function (w) { return w.edicion === e.edicion && !w.yaAnotado; }).length;
-      if (esperan && e.quedan > 0 && e.abierta) marcas.push(esperan + (esperan === 1 ? ' espera' : ' esperan') + ' y hay lugar');
+      if (esperan && hayLugar(e) && e.abierta) marcas.push(esperan + (esperan === 1 ? ' espera' : ' esperan') + ' y hay lugar');
     } else {
       var g = x.g;
       id = 'grupo-' + g.fila;
@@ -1299,13 +1313,14 @@
   /* ---------- cupos ---------- */
   /**
    * Los que ya pagaron un tapeo y no eligieron fecha (regalos y créditos) van a ocupar
-   * lugares que la tarjeta muestra libres. Uno solo, no en cada fecha: no son de ninguna.
+   * lugares: acá y en cada tapeo se dice cuántos quedan para vender, ya descontados.
    */
+  function entreFechas(t) { return t.fechas > 1 ? ' entre las ' + t.fechas + ' fechas' : ''; }
   function renglonDeTapeo() {
     var t = DATOS.tapeo;
     if (!t || !t.sinFecha) return '';
     return '<div class="tapeo' + (t.fechas && t.sinFecha >= t.quedan ? ' justo' : '') + '"><b>Tapeo:</b> ' +
-      (t.fechas ? 'quedan <b>' + t.quedan + '</b>' : 'sin fechas abiertas') +
+      (!t.fechas ? 'sin fechas abiertas' : t.ids ? 'quedan <b>' + t.paraVender + '</b> para vender' : 'quedan <b>' + t.quedan + '</b>') +
       ' · <b>' + t.sinFecha + '</b> ' + (t.sinFecha === 1 ? 'pago' : 'pagos') + ' sin fecha</div>';
   }
 
@@ -1518,6 +1533,7 @@
         '<div class="barra"><i class="' + clase + '" style="width:' + Math.min(pct, 100) + '%"></i></div>' +
         '<div class="pie">' +
           '<span>' + (e.cupo === null ? '<b>Cupo sin cargar</b>'
+            : tapeoDe(e) ? '<b>' + tapeoDe(e).paraVender + '</b> para vender' + entreFechas(tapeoDe(e))
             : e.quedan > 0 ? '<b>' + e.quedan + '</b> ' + (e.quedan === 1 ? 'lugar libre' : 'lugares libres')
             : e.quedan === 0 ? '<b>Lleno</b>' : '<b>' + Math.abs(e.quedan) + ' de más</b>') + '</span>' +
           // Con lugar libre no puede decir lo mismo que llena: es el momento de
@@ -1525,7 +1541,7 @@
           // la edición sigue abierta y no pasó: en un taller cerrado o de agosto,
           // "hay lugar" en verde mandaba a Leo a escribirle a alguien por nada.
           (esperan.length
-            ? (e.quedan > 0 && e.abierta && e.vigente
+            ? (hayLugar(e) && e.abierta && e.vigente
               ? '<span style="color:var(--verde);font-weight:700">' + esperan.length + ' esperando, y hay lugar</span>'
               : '<span style="color:var(--dorado);font-weight:600">' + esperan.length + ' esperando lugar</span>')
             : '') +

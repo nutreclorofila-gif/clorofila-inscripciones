@@ -1050,8 +1050,8 @@ caso(
   });
   caso('del medio de pago no viaja el número de cuenta', 'la celda se escribe a mano', () => !/000111222/.test(JSON.stringify(eM)) || 'viajó la cuenta');
   caso('los lugares de tapeo ya pagos siguen la regla de vigilar_canje.py', 'para dos = 2, otro monto de 2.600 = 1, 2.700 no, crédito = 1', () => {
-    const r = JSON.stringify(eM.tapeo);
-    return r === '{"fechas":2,"quedan":21,"sinFecha":4}' || r;
+    const t = eM.tapeo, r = JSON.stringify([t.fechas, t.quedan, t.sinFecha, t.paraVender, t.ids.length]);
+    return r === '[2,21,4,17,2]' || r;
   });
   const { cargarUI: UI } = require('./ui.js'), uM = UI(eM), pM = uM.vistaPlata(), cM = uM.vistaCupos();
   const txt = (h) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
@@ -1060,7 +1060,30 @@ caso(
     return (o[0] > 0 && o[0] < o[1] && o[1] < o[2] && /\$\s29\.600/.test(pM)) || o.join() + ' ' + txt(pM).slice(0, 400);
   });
   caso('Cupos dice una sola vez cuántos lugares quedan y cuántos pagos no tienen fecha, sin montos', '', () =>
-    ((txt(cM).match(/quedan 21 · 4 pagos sin fecha/g) || []).length === 1 && !/\$/.test(cM)) || txt(cM).slice(0, 300));
+    ((txt(cM).match(/quedan 17 para vender · 4 pagos sin fecha/g) || []).length === 1 && !/\$/.test(cM)) || txt(cM).slice(0, 300));
+  caso('cada tapeo dice los que quedan para vender, y en ningún lado los que ya están pagos como libres', '29/12: «11 libres» en cada fecha y eran 11 entre las dos', () => {
+    const c = txt(cM), h = txt(uM.vistaInicio()), libres = eM.ediciones.filter(e => eM.tapeo.ids.indexOf(e.id) !== -1).map(e => e.quedan);
+    if ((c.match(/17 para vender entre las 2 fechas/g) || []).length !== 2) return 'Cupos: ' + c.slice(0, 500);
+    if (!/17 para vender/.test(h)) return 'Hoy: ' + h.slice(0, 900);
+    return libres.every(n => (c + h).indexOf(n + ' lugares libres') === -1 && (c + h).indexOf(n + ' libres') === -1) || 'sigue diciendo libres: ' + libres;
+  });
+  caso('con más pagos sin fecha que lugares, no hay ninguno para vender ni «hay lugar» para quien espera', '', () => {
+    const x = JSON.parse(JSON.stringify(eM)), ed = x.ediciones.filter(e => e.id === x.tapeo.ids[0])[0];
+    x.tapeo.sinFecha = 30; x.tapeo.paraVender = 0; x.espera = [{ nombre: 'Espera Inventada', edicion: ed.edicion, yaAnotado: false }];
+    const c = txt(UI(x).vistaCupos());
+    return (/quedan 0 para vender/.test(c) && /1 esperando lugar/.test(c) && !/hay lugar/.test(c)) || c.slice(0, 500);
+  });
+  caso('una entrada de Tikzet usada en otra fecha se cuenta una sola vez; la que cubre otra persona, sí se cuenta', '29/12: una compra de noviembre salía otra vez en febrero', () => {
+    const ed = (vigente, personas) => ({ edicion: 'X', titulo: 'X', subtitulo: '', vigente, personas });
+    const p = (mas) => Object.assign({ esTikzet: true, monto: 0, estadoPago: 'cubierto' }, mas);
+    const r = G.resumirTikzet([ed(false, [p({ monto: 2700, estadoPago: 'completo' })]), ed(true, [p({ aFavor: true }), p({ monto: 5200, estadoPago: 'completo' }), p({})])]);
+    if (r.historico.entradas !== 1 || r.entradas !== 2 || r.sinMonto !== 0) return JSON.stringify(r);
+    const real = G.construirEstado({ panelValores: [['Actividad','Edición','Cupo','Anotados','Quedan','Estado'], ['Taller de prueba', 'Taller de prueba — 20/12/2099', '12', '1', '11', 'Abierto']],
+      panelFormulas: [['','','','','',''], ['','','',"=COUNTIF('Inscriptos Prueba'!K:K;B2)",'','']], extras: {},
+      hojas: { 'Inscriptos Prueba': [['nombre','email','celular','actividad','horario','medio','comprobante','monto','verif','fecha','Edición'],
+        ['Ana','a@x.com','','','','Taller a favor','Tikzet - Pago aprobado','0','','','Taller de prueba — 20/12/2099']] } }, new Date());
+    return (real.ediciones[0].anotados === 1 && real.tikzet.entradas === 0) || 'desde la planilla: ' + JSON.stringify(real.tikzet);
+  });
   caso('con un servidor viejo Plata y Cupos se ven igual que antes', 'los datos guardados en el teléfono', () => {
     const viejo = JSON.parse(JSON.stringify(eM)); delete viejo.movimientos; delete viejo.tapeo;
     const u = UI(viejo); return (!/Entró en los|undefined/.test(u.vistaPlata()) && !/sin fecha<|undefined/.test(u.vistaCupos())) || 'se pintó algo de más';

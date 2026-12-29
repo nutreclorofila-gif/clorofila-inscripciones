@@ -733,7 +733,7 @@ Arriba de «Por edición» van dos bloques. Los arma `movimientosDePlata` en el 
   la planilla no guarda qué día entraron, y la pantalla lo dice.
 - Lo que está en cero va plegado al final.
 
-En Cupos, «Tapeo: quedan N · N pagos sin fecha» cuenta los regalos libres y los créditos. Es la
+En Cupos, «Tapeo: quedan N para vender · N pagos sin fecha» cuenta los regalos libres y los créditos. Es la
 regla de `cupo_tapeo` en `vigilar_canje.py` (check-mecanico): si cambia una, cambia la otra.
 
 `local/ejemplo-plata.js` es una planilla inventada, para las pruebas y para capturas sin datos de nadie.

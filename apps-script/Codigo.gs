@@ -1080,7 +1080,7 @@ function construirEstado(crudo, ahora) {
  * hoja y fila se quedan: son la clave con la que la página encuentra a alguien.
  */
 var NO_VAN_AL_TELEFONO = {
-  persona:     ['comprobante', 'idPago', 'verificado', 'esTikzet', 'fecha', 'montoTexto', 'primerPago',
+  persona:     ['comprobante', 'idPago', 'verificado', 'esTikzet', 'aFavor', 'fecha', 'montoTexto', 'primerPago',
                 'planCuotas', 'aclaracion', 'aclaracionSuelta', 'cuotasHechas',
                 // Ya viaja armada en su alerta; la página no la lee de la persona.
                 'restriccion'],
@@ -2331,6 +2331,7 @@ function evaluarPago(f, ed) {
       // que se suspendió). Lo que pagó no está en ninguna pestaña: no se suma.
       p.estadoPago = 'cubierto';
       p.nota = 'Usa un pago a favor';
+      p.aFavor = true;
     } else if (estaCubiertoPorOtro(f)) {
       p.estadoPago = 'cubierto';
       p.nota = 'Lo cubre otro pago';
@@ -2512,8 +2513,10 @@ function lugaresDeTapeo(ediciones, filas, gift, hoy) {
   var creditos = (filas || []).filter(function (f) {
     return /tapeo/i.test(f.actividad) && /^cr[eé]dito/i.test(String(f.edicion || '').trim());
   }).length;
-  return { fechas: abiertas.length, quedan: abiertas.reduce(function (n, e) { return n + Math.max(e.quedan || 0, 0); }, 0),
-           sinFecha: deRegalos + creditos };
+  var quedan = abiertas.reduce(function (n, e) { return n + Math.max(e.quedan || 0, 0); }, 0);
+  // Para vender: los que quedan menos los ya pagos sin fecha, que van a ocupar alguno (29/12).
+  return { fechas: abiertas.length, quedan: quedan, sinFecha: deRegalos + creditos,
+           paraVender: Math.max(quedan - deRegalos - creditos, 0), ids: abiertas.map(function (e) { return e.id; }) };
 }
 
 /**
@@ -3513,7 +3516,10 @@ function resumirTikzet(ediciones) {
   var hist = { entradas: 0, recaudado: 0, sinMonto: 0 };
 
   ediciones.forEach(function (ed) {
-    var suyas = ed.personas.filter(function (p) { return p.esTikzet; });
+    // Quien usa acá una entrada que compró para otra fecha ya está contado donde la compró
+    // (29/12: una sola compra salía dos veces). «Cubierto» no alcanza: también lo está quien
+    // entró en la compra de otra persona, y esa entrada sí es una más.
+    var suyas = ed.personas.filter(function (p) { return p.esTikzet && !p.aFavor; });
     if (!suyas.length) return;
     var monto = suyas.reduce(function (a, p) { return a + (p.monto || 0); }, 0);
     var faltantes = suyas.filter(function (p) { return !p.monto && p.estadoPago !== 'cubierto'; }).length;
