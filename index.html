@@ -108,6 +108,12 @@
             color: inherit; font: inherit; padding: 14px; cursor: pointer; }
   .quees { font-size: 12px; color: var(--tenue); text-transform: uppercase; letter-spacing: 0.05em; }
   .cual { font-size: 16px; font-weight: 600; margin-top: 1px; }
+  /* En Cupos, la fecha a la izquierda y cuántos van a la derecha. */
+  .cupo-fila { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .cupo-fila .cual { min-width: 0; overflow-wrap: anywhere; }
+  .cupo-fila .cifra { margin: 0; gap: 6px; flex: none; }
+  .cupo-fila .grande { font-size: 28px; }
+  .cupo-fila .de { font-size: 16px; }
   .cifra { display: flex; align-items: baseline; gap: 10px; margin-top: 8px; }
   .grande { font-size: 44px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
   .de { font-size: 20px; color: var(--tenue); font-variant-numeric: tabular-nums; }
@@ -287,9 +293,11 @@
   details.rec { border-left: 4px solid var(--linea); padding: 0 0 0 10px; margin-bottom: 4px; }
   details.rec.alta { border-left-color: var(--rojo); }
   /* 44 px de alto: con 28 px se tocaba el renglón de al lado (revisión del 5/10). */
-  details.rec > summary { color: var(--texto); font-size: 14px; padding: 12px 0; min-height: 44px; box-sizing: border-box; }
-  details.rec > summary::after { content: ' ▸'; color: var(--tenue); }
-  details.rec[open] > summary::after { content: ' ▾'; }
+  /* La flecha va a la derecha: pegada al texto caía sola en otro renglón. */
+  details.rec > summary { color: var(--texto); font-size: 14px; padding: 12px 0; min-height: 44px; box-sizing: border-box;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  details.rec > summary::after { content: '▾'; color: var(--tenue); flex: none; }
+  details.rec[open] > summary::after { content: '▴'; }
   details.rec .p { font-size: 13px; color: var(--tenue); padding-bottom: 6px; }
   /* Responder un recordatorio desde el celu (Leo, 5/10). */
   .responder {
@@ -314,6 +322,12 @@
              text-transform: uppercase; letter-spacing: 0.07em; font-weight: 600; }
   details > summary { cursor: pointer; list-style: none; color: var(--tenue); font-size: 14px; padding: 12px 0; min-height: 44px; box-sizing: border-box; }
   details > summary::-webkit-details-marker { display: none; }
+  /* Lo plegado que no tiene estilo propio: era texto gris suelto y no se veía que se tocaba (29/12). */
+  details:not([class]) { margin: 8px 0; }
+  details:not([class]) > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: var(--crema); color: var(--texto); border-radius: 12px; padding: 10px 14px; }
+  details:not([class]) > summary::after { content: '▾'; color: var(--tenue); flex: none; }
+  details:not([class])[open] > summary::after { content: '▴'; }
   .vacio { color: var(--tenue); font-size: 15px; padding: 26px 4px; text-align: center; }
   .buscador {
     width: 100%; font: inherit; font-size: 16px; padding: 11px 14px; margin-bottom: 12px;
@@ -1397,7 +1411,7 @@
     return (seccion('Sin usar', giftSinUsar()) || '<div class="seccion">Sin usar (0)</div><div class="vacio">Ninguno.</div>') +
       seccion('Falta confirmar el pago', regalosPorConfirmar()) +
       creditos.map(function (g) { return '<div class="seccion">Le queda crédito para ' + esc(g.credito) + '</div>' + fila(g); }).join('') +
-      (usados.length ? '<details><summary>Ya usados (' + usados.length + ') ▾</summary>' + usados.map(fila).join('') + '</details>' : '') +
+      (usados.length ? '<details><summary>Ya usados (' + usados.length + ')</summary>' + usados.map(fila).join('') + '</details>' : '') +
       '<button class="ver-cupos" type="button" data-ir="plata">Los importes están en Plata ›</button>';
   }
 
@@ -1490,21 +1504,22 @@
         '<div class="quees">' + esc(e.titulo) + (e.abierta ? '' : ' · cerrada') +
           (cuando && e.vigente ? ' · <span class="cuando ' + cuando.clase + '">' + cuando.texto + '</span>' : '') +
         '</div>' +
-        '<div class="cual">' + esc(e.subtitulo || e.edicion) + '</div>' +
+        // La fecha y cuántos van, en el mismo renglón: con el número grande abajo
+        // entraban tres tarjetas por pantalla y Cupos medía cuatro (29/12).
+        '<div class="cupo-fila"><div class="cual">' + esc(fechaLinda(e.subtitulo || e.edicion)) + '</div>' +
         '<div class="cifra">' +
           '<span class="grande">' + e.anotados + '</span>' +
           // Con el Cupo sin cargar en el Panel no se inventan lugares: "de null"
           // y "0 de más" eran lo que salía. La alerta dice qué tiene la celda.
           (e.cupo === null
-            ? '<span class="de">anotados</span><span class="quedan"><b>Cupo sin cargar</b></span>'
-            : '<span class="de">de ' + e.cupo + '</span>' +
-              '<span class="quedan">' + (e.quedan > 0
-                ? '<b>' + e.quedan + '</b>' + (e.quedan === 1 ? 'lugar libre' : 'lugares libres')
-                : (e.quedan === 0 ? '<b>Lleno</b>' : '<b>' + Math.abs(e.quedan) + ' de más</b>')) +
-              '</span>') +
-        '</div>' +
+            ? '<span class="de">' + (e.anotados === 1 ? 'anotado' : 'anotados') + '</span>'
+            : '<span class="de">de ' + e.cupo + '</span>') +
+        '</div></div>' +
         '<div class="barra"><i class="' + clase + '" style="width:' + Math.min(pct, 100) + '%"></i></div>' +
         '<div class="pie">' +
+          '<span>' + (e.cupo === null ? '<b>Cupo sin cargar</b>'
+            : e.quedan > 0 ? '<b>' + e.quedan + '</b> ' + (e.quedan === 1 ? 'lugar libre' : 'lugares libres')
+            : e.quedan === 0 ? '<b>Lleno</b>' : '<b>' + Math.abs(e.quedan) + ' de más</b>') + '</span>' +
           // Con lugar libre no puede decir lo mismo que llena: es el momento de
           // escribirles, y la alerta de "hay lugar" está en Alertas. Pero solo si
           // la edición sigue abierta y no pasó: en un taller cerrado o de agosto,
@@ -1712,7 +1727,7 @@
    * (17/12): lleva el mes de su pestaña, «Curso de agosto · Martes 19-21h».
    */
   function nombreEnPlata(e) {
-    var nombre = e.subtitulo || e.edicion;
+    var nombre = fechaLinda(e.subtitulo || e.edicion);
     if (!e.cobrando) return nombre;
     var m = /inscriptos\s+([a-záéíóúñ]+)/i.exec((e.regla && e.regla.hoja) || '');
     return (m ? 'Curso de ' + m[1].toLowerCase() : 'Curso que ya empezó') + ' · ' + nombre;
@@ -1742,7 +1757,7 @@
     return (m.falta.length ? '<div class="seccion">Falta que digas «entró» (' + m.falta.length + ')</div><div class="por-confirmar">' + m.falta.map(fila).join('') + '</div>' : '') +
       '<div class="seccion">Entró en los últimos ' + m.dias + ' días' + (total ? ' · ' + plata(total) : '') + '</div>' +
       (m.entro.length ? m.entro.slice(0, PAGOS_A_LA_VISTA).map(fila).join('') +
-        (m.entro.length > PAGOS_A_LA_VISTA ? '<details><summary>Ver ' + (m.entro.length - PAGOS_A_LA_VISTA) + ' más ▾</summary>' + m.entro.slice(PAGOS_A_LA_VISTA).map(fila).join('') + '</details>' : '')
+        (m.entro.length > PAGOS_A_LA_VISTA ? '<details><summary>Ver ' + (m.entro.length - PAGOS_A_LA_VISTA) + ' más</summary>' + m.entro.slice(PAGOS_A_LA_VISTA).map(fila).join('') + '</details>' : '')
         : '<div class="vacio-renglon">No hay pagos anotados en estos días.</div>') +
       '<div class="pie-nota">Sin las señas ni los saldos de grupos: la planilla no guarda qué día entraron.</div>';
   }
@@ -1831,7 +1846,7 @@
             ? 'Sin importe cargado en la planilla.'
             : 'Cada una sin usar es un lugar que alguien va a ocupar.') + '</span></div>' +
         '</div></div>' +
-        (sinUsar.length ? '<details><summary>Ver el importe de cada uno ▾</summary>' : '') + sinUsar.map(function (g) {
+        (sinUsar.length ? '<details><summary>Ver el importe de cada uno</summary>' : '') + sinUsar.map(function (g) {
           return '<div class="persona"><div class="quien">' +
             '<div class="nom">' + esc(g.nombre || '(sin nombre)') + '</div>' +
             '<div class="sub">' + esc([g.actividad || '', g.deLaCasa ? 'la regaló Clorofila, no suma a lo cobrado' : g.deQuien ? 'la compró ' + g.deQuien : '', g.estado]
@@ -1865,7 +1880,7 @@
       '</div></div>') +
       t.porEdicion.map(function (x) {
         return '<div class="persona"><div class="quien">' +
-          '<div class="nom">' + esc(x.titulo + ' · ' + (x.subtitulo || '')) + '</div>' +
+          '<div class="nom">' + esc(x.titulo + ' · ' + fechaLinda(x.subtitulo || '')) + '</div>' +
           '<div class="sub">' + x.entradas + ' ' + (x.entradas === 1 ? 'entrada' : 'entradas') +
           (x.sinMonto ? ' · ' + x.sinMonto + ' sin monto' : '') + '</div></div>' +
           '<span style="font-weight:600">' + plata(x.recaudado) + '</span></div>';
@@ -1881,7 +1896,7 @@
               ', así que falta plata en esa cuenta.'
             : '.') + '</div>'
         : '') +
-      (enCero ? '<details><summary>Lo que está en cero ▾</summary>' + enCero + '</details>' : '');
+      (enCero ? '<details><summary>Lo que está en cero</summary>' + enCero + '</details>' : '');
     return html;
   }
 
@@ -1919,7 +1934,7 @@
         var quien = x.p.hoja + '#' + x.p.fila;
         return '<div class="persona" data-quien="' + esc(quien) + '"><div class="quien">' +
           '<div class="nom">' + esc(x.p.nombre || '(sin nombre)') + '</div>' +
-          '<div class="sub">' + esc(x.e.titulo + ' · ' + (x.e.subtitulo || x.e.edicion) +
+          '<div class="sub">' + esc(x.e.titulo + ' · ' + fechaLinda(x.e.subtitulo || x.e.edicion) +
             (x.e.vigente ? '' : ' · ya pasó')) + '</div></div>' +
           '<span class="chip ' + x.p.estadoPago + '">' + esc(etiqueta) + '</span></div>' +
           (CONTACTOS[quien] ? contacto(x.p) : '');
@@ -1945,7 +1960,7 @@
         var suyos = todas.filter(function (x) { return x.e === e; });
         if (!suyos.length) return '';
         return '<details class="gente-grupo" data-gente="' + esc(e.id) + '"' + (GENTE_ABIERTA[e.id] ? ' open' : '') + '><summary><span>' +
-          esc(e.titulo + (e.subtitulo ? ' · ' + e.subtitulo : '')) + '</span><b>' + suyos.length + ' ▾</b></summary>' + suyos.map(fila).join('') + '</details>';
+          esc(e.titulo) + (e.subtitulo ? '<small>' + esc(fechaLinda(e.subtitulo)) + '</small>' : '') + '</span><b>' + suyos.length + ' ▾</b></summary>' + suyos.map(fila).join('') + '</details>';
       }).join('');
     };
     var vienen = porGrupo(porFecha(DATOS.ediciones.filter(function (e) { return e.vigente; })));
@@ -1953,7 +1968,7 @@
     var nPas = todas.filter(function (x) { return !x.e.vigente; }).length;
     var html = '<div class="seccion">Anotados en lo que viene</div>' + (vienen || '<div class="vacio">Todavía no hay nadie anotado.</div>');
     if (nPas) {
-      html += '<details id="gentePasada"' + (GENTE_PASADA_ABIERTA ? ' open' : '') + '><summary>De fechas que ya pasaron (' + nPas + ') ▾</summary>' +
+      html += '<details id="gentePasada"' + (GENTE_PASADA_ABIERTA ? ' open' : '') + '><summary>De fechas que ya pasaron (' + nPas + ')</summary>' +
         porGrupo(porFecha(pasadas).reverse()) + '</details>';
     }
     return html;
@@ -2025,6 +2040,17 @@
   var ERROR_TAREA = '';
 
   /** dd/mm/aaaa → Date a medianoche local, o null. */
+  /**
+   * «04/02/2027» → «jue 4 de febrero», como en Hoy. El año va solo en lo que ya pasó
+   * otro año. Lo que no es una fecha («Marzo 2027 (Jueves 10-12h)») queda igual.
+   */
+  function fechaLinda(t) {
+    var f = diaDeTexto(t);
+    if (!f) return String(t || '');
+    var hoy = hoyAMedianoche();
+    return DIAS_SEMANA[f.getDay()] + ' ' + f.getDate() + ' de ' + MESES_LARGOS[f.getMonth()] +
+      (f < hoy && f.getFullYear() !== hoy.getFullYear() ? ' de ' + f.getFullYear() : '');
+  }
   function diaDeTexto(t) {
     var m = String(t || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
     return m ? new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])) : null;
