@@ -784,10 +784,10 @@ console.log('\n--- Solapa Grupos (Eventos y empresas) ---');
   const ini = uiC.vistaInicio();
   const pi = (t) => ini.indexOf(t);
   const noVan = ['Grupo Realizado', 'Grupo Sin Fecha', 'Grupo Propuesta', 'Grupo Cobrado'].filter(t => pi(t) !== -1);
-  if (pi('Edicion Pronto') !== -1 && pi('Edicion Pronto') < pi('Grupo Medio') && pi('Grupo Medio') < pi('Edicion Tarde') && !noVan.length
+  if (pi('Edicion Pronto') !== -1 && pi('Edicion Pronto') < pi('Grupo Medio') && pi('Grupo Medio') < pi('Cómo vienen las inscripciones') && pi('Cómo vienen las inscripciones') < pi('data-abrir="ed-tarde"') && !noVan.length
       && /seña cobrada/.test(ini.slice(pi('Grupo Medio'))) && /data-abrir="ed-pronto"/.test(ini) && /data-abrir="grupo-7"/.test(ini) && /data-ir="cupos"/.test(ini) && !/\$/.test(ini)) {
-    console.log('  ok    Inicio muestra las próximas fechas por orden, con los grupos confirmados, sin plata, y lleva a Cupos');
-  } else { fallas++; console.log('  FALLA próximas fechas en Inicio: ' + ['Edicion Pronto','Grupo Medio','Edicion Tarde'].map(pi).join(', ') + ' / no van: ' + noVan.join(', ')); }
+    console.log('  ok    Inicio muestra las próximas fechas por orden, con los grupos confirmados, lo que sigue en «Cómo vienen», sin plata, y lleva a Cupos');
+  } else { fallas++; console.log('  FALLA próximas fechas en Inicio: ' + ['Edicion Pronto','Grupo Medio','Cómo vienen','data-abrir="ed-tarde"'].map(pi).join(', ') + ' / no van: ' + noVan.join(', ')); }
   corridos++;
   const recT = (fila, que) => ({ fila, que, dia: '15/10/2026', hora: '', clave: que.toLowerCase() });
   const conMonto = cargarUI(Object.assign({}, conGrupos, { recordatorios: [recT(2, 'CUOTA ATRASADA: Fulana Prueba debe la 3 ($4.800)')] })).vistaTareas();
@@ -808,6 +808,32 @@ console.log('\n--- Solapa Grupos (Eventos y empresas) ---');
   const nProx = muchas.proximasFechas().length;
   if (nProx === 3) console.log('  ok    las próximas fechas son las de dos semanas (y no las de dentro de 20 o 40 días si ya hay tres)');
   else { fallas++; console.log('  FALLA próximas fechas: esperaba 3, hay ' + nProx); }
+  // 29/12: «¿cómo vienen las inscripciones?», sin tener que ir a Cupos.
+  {
+    const chk = (nombre, ok, det) => { corridos++; if (ok) console.log('  ok    ' + nombre); else { fallas++; console.log('  FALLA ' + nombre + '\n        ' + String(det).slice(0, 700)); } };
+    // En el futuro lejano, para que el día en que se corre no cambie el mes ni lo pase a «Próximas».
+    const an = new Date().getFullYear() + 2, dd = (m, d) => new Date(an, m - 1, d).toISOString();
+    const ed = (id, titulo, m, d, anotados, cupo, mas) => Object.assign({}, molde, { id, titulo, edicion: titulo + ' ' + id, subtitulo: id, inicio: dd(m, d), fecha: dd(m, d),
+      fechaEsMes: false, anotados, cupo, quedan: cupo === null ? null : cupo - anotados, vigente: true }, mas);
+    const cu = (id, sub, anotados) => ed(id, 'Curso de cocina', 3, 1, anotados, 14, { esCurso: true, fechaEsMes: true, subtitulo: sub });
+    const uv = cargarUI(Object.assign({}, conGrupos, { eventos: [], ediciones: [
+      ed('v1', 'Taller de Helados', 2, 3, 0, 12), ed('v2', 'Cena y taller de tapeo', 2, 4, 1, 12), ed('v3', 'Taller de Helados', 2, 5, 11, 12),
+      ed('v4', 'Taller de Pan Sin Gluten con Masa Madre', 2, 16, 12, 12), ed('v5', 'Curso de Quesos Vegetales', 2, 17, 13, 12), ed('v6', 'Taller de Alfajores Veganos y Sin Gluten', 2, 25, 2, null),
+      cu('c1', 'Marzo (Jueves 10-12h)', 4), cu('c2', 'Marzo (Miércoles 19-21h)', 3),
+      ed('viejo', 'Taller Cerrado', 2, 20, 5, 12, { vigente: false }), Object.assign({}, ed('ya', 'Taller Pronto', 2, 1, 7, 12), { inicio: enDias(3).toISOString(), fecha: enDias(3).toISOString() })] }));
+    const h = uv.comoVienen(), t = h.replace(/<\/(span|button|div|b)>/g, ' ').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
+    const dia = (m, d) => ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][new Date(an, m - 1, d).getDay()] + ' ' + d;
+    chk('«Cómo vienen» separa talleres y curso por mes, con el total de anotados de cada uno', /Talleres de febrero 39 anotados/.test(t) && /Curso de marzo 7 anotados/.test(t) && t.indexOf('Talleres de febrero') < t.indexOf('Curso de marzo'), t);
+    chk('las dos fechas de un taller van en el mismo renglón, cada una con anotados y libres',
+      t.indexOf('Helados ' + dia(2, 3) + ' · 0 de 12 12 libres ' + dia(2, 5) + ' · 11 de 12 1 libre Tapeo ' + dia(2, 4) + ' · 1 de 12 11 libres') !== -1, t);
+    chk('dice Lleno, los de más y el cupo sin cargar', /Pan \S+ 16 · 12 de 12 Lleno/.test(t) && /Quesos Vegetales \S+ 17 · 13 de 12 1 de más/.test(t) && /Alfajores \S+ 25 · 2 cupo sin cargar/.test(t), t);
+    chk('cada grupo del curso va con su horario, sin un día inventado', /Jueves 10-12h 4 de 14 10 libres Miércoles 19-21h 3 de 14 11 libres/.test(t), t);
+    chk('lo cerrado no va, y lo de las próximas dos semanas no se repite', !/Cerrado|Pronto/.test(t) && /Próximas fechas/.test(uv.vistaInicio()) && uv.vistaInicio().split('Taller Pronto').length === 2, t);
+    chk('al tocar una fecha se abre su tarjeta, y no hay montos', ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'c1', 'c2'].every(x => h.indexOf('data-abrir="' + x + '"') !== -1) && !/\$/.test(h), h);
+    chk('un nombre con HTML se escapa', !/<img/.test(cargarUI(Object.assign({}, conGrupos, { eventos: [], ediciones: [ed('x"><img src=y>', '<img src=x>', 2, 3, 0, 12), Object.assign(cu('c9', '(<img src=z>)', 1))] })).comoVienen()), '');
+    const nada = cargarUI(Object.assign({}, conGrupos, { eventos: [], ediciones: [] })).vistaInicio();
+    chk('sin nada por venir lo dice, sin títulos vacíos', /No hay talleres ni grupos por venir/.test(nada) && !/Cómo vienen|Próximas fechas/.test(nada), nada);
+  }
   corridos++;
   const conGift = cargarUI(Object.assign({}, conGrupos, { giftCards: [{ nombre: 'Regalada Prueba', actividad: 'Tapeo', usada: false, pendiente: false }] }));
   if (conGift.vistaInicio().indexOf('Regalada Prueba') === -1 && conGift.vistaCupos().indexOf('Regalada Prueba') === -1 && conGift.vistaRegalos().indexOf('Regalada Prueba') !== -1
@@ -1230,9 +1256,9 @@ console.log('\n--- Hoy: la agenda del día ---');
 
   chequear('la agenda dice «Hoy,» y el día de hoy en español, con la fecha', lleno.indexOf('>' + titulo + '<') !== -1, titulo);
   chequear('la agenda es lo primero de la pantalla, arriba de los pendientes y de las próximas fechas',
-    lleno.indexOf('<div class="agenda">') === 0 && pos(lleno, 'class="agenda"') < pos(lleno, 'Próximas fechas'), lleno.slice(0, 80));
-  chequear('sigue todo lo que ya tenía Inicio: próximas fechas y el botón a Cupos',
-    /Próximas fechas/.test(lleno) && /data-ir="cupos"/.test(lleno), '');
+    lleno.indexOf('<div class="agenda">') === 0 && pos(lleno, 'class="agenda"') < pos(lleno, 'Cómo vienen las inscripciones'), lleno.slice(0, 80));
+  chequear('sigue todo lo que ya tenía Inicio: lo que viene y el botón a Cupos',
+    /Cómo vienen las inscripciones/.test(lleno) && /data-ir="cupos"/.test(lleno), '');
   const orden = ['Feriado de prueba', 'Cumpleaños de Fulano Test', 'Compras de prueba', 'Viene Mengana Prueba · Taller de prueba',
                  'Llamar a Fulano Test', 'Clase de prueba', 'Viene Zutana Test', 'Cosa sin hora de prueba'].map(t => pos(lleno, t));
   chequear('el orden: todo el día primero, después por hora mezclando calendario, visitas y recordatorios, y lo sin hora al final',
@@ -1282,7 +1308,7 @@ console.log('\n--- Hoy: la agenda del día ---');
   let sinAgenda = '', fallo = '';
   try { sinAgenda = inicio(undefined, undefined); } catch (e) { fallo = e.message; }
   chequear('un estado sin agenda ni hoyEnElEstudio (datos viejos del teléfono) no rompe y muestra el día',
-    !fallo && sinAgenda.indexOf('>' + titulo + '<') !== -1 && /Nada agendado para hoy/.test(sinAgenda) && /Próximas fechas/.test(sinAgenda), fallo);
+    !fallo && sinAgenda.indexOf('>' + titulo + '<') !== -1 && /Nada agendado para hoy/.test(sinAgenda) && /Cómo vienen las inscripciones/.test(sinAgenda), fallo);
   correr('solapa Hoy sin agenda', () => inicio(undefined, undefined));
   correr('solapa Hoy con agenda', () => lleno);
   correr('solapa Hoy con la agenda a medias (sin listas)', () => inicio({}, {}));
@@ -1295,11 +1321,11 @@ console.log('\n--- Hoy: la agenda del día ---');
   chequear('un monto en un título sale como «un monto», en eventos, visitas y recordatorios',
     /Cobrar un monto a Fulano Test/.test(conMonto) && /Seña de un monto del grupo/.test(conMonto) &&
     /Pasar un monto al banco/.test(conMonto) && /Viene Mengana Prueba · Brunch</.test(conMonto), conMonto.slice(0, 600));
-  chequear('y no queda ningún $ en la agenda', !/\$/.test(conMonto.split('Próximas fechas')[0]), '');
+  chequear('y no queda ningún $ en la agenda', !/\$/.test(conMonto.split('Cómo vienen')[0]), '');
 
   const hostil = inicio({ eventos: [ev('<img src=x onerror=alert(1)>Fulano Test', false, '10:00'), ev('"><script>alert(2)</script>', true)] },
     { visitas: [{ nombre: '<b>Mengana Prueba</b>', hora: '<i>9</i>', edicion: '<u>x</u>' }], recordatoriosHoy: [{ que: '<svg onload=alert(3)>', hora: '' }] });
-  const agendaHostil = hostil.split('Próximas fechas')[0];
+  const agendaHostil = hostil.split('Cómo vienen')[0];
   chequear('los títulos y nombres con HTML se escapan: no queda ninguna etiqueta de afuera',
     !/<(img|script|svg|b>|i>|u>)/.test(agendaHostil) && /&lt;img src=x onerror=alert\(1\)&gt;Fulano Test/.test(agendaHostil), agendaHostil.slice(0, 400));
 
@@ -1545,7 +1571,7 @@ console.log('\n--- Tareas: recordatorios de la planilla y To Do ---');
     !/class="pend/.test(hoyH) && !/>Pendientes</.test(hoyH) && !/Atrasado viejo de prueba/.test(hoyH) && !/Normal sin fecha de prueba/.test(hoyH), '');
   chequear('Hoy trae «14 tareas pendientes ›» bajo la agenda, y lleva a Tareas',
     /<button class="ir-tareas" type="button" data-ir="tareas"><span>14 tareas pendientes<\/span><span>›<\/span><\/button>/.test(hoyH) &&
-    pos(hoyH, 'class="agenda"') < pos(hoyH, 'ir-tareas') && pos(hoyH, 'ir-tareas') < pos(hoyH, 'Próximas fechas'), hoyH.slice(0, 300));
+    pos(hoyH, 'class="agenda"') < pos(hoyH, 'ir-tareas') && pos(hoyH, 'ir-tareas') < pos(hoyH, 'Cómo vienen'), hoyH.slice(0, 300));
   chequear('con una sola tarea dice «1 tarea pendiente» y sin tareas no hay renglón',
     /1 tarea pendiente</.test(cargarUI(conTareas([rec(2, 'Una sola de prueba', diaMas(1))], { tareas: [] })).vistaInicio()) &&
     !/ir-tareas/.test(cargarUI(conTareas([], { tareas: [] })).vistaInicio()) && !/ir-tareas/.test(cargarUI(conTareas(undefined, undefined)).vistaInicio()), '');

@@ -267,6 +267,18 @@
   .prox-ok { color: var(--verde); font-weight: 600; }
   .prox-est { font-size: 13px; color: var(--tenue); }
   .prox-est b { color: var(--texto); font-weight: 600; }
+  .vienen { padding: 2px 0; margin-bottom: 8px; }
+  .vi-mes { display: flex; justify-content: space-between; gap: 10px; padding: 10px 12px 8px; font-size: 14px; }
+  .vi-mes span { color: var(--tenue); font-variant-numeric: tabular-nums; }
+  .vi-fila { display: flex; align-items: center; gap: 8px; padding: 0 12px; border-top: 1px solid var(--linea); }
+  .vi-nom { flex: 1 1 0; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+  .vi-fechas { flex: 0 0 auto; max-width: calc(100% - 76px); display: flex; flex-wrap: wrap; justify-content: flex-end; }
+  .vi-fecha { min-height: 48px; width: 113px; padding: 5px 0; font: inherit; font-size: 13px; line-height: 1.35; text-align: left; white-space: nowrap;
+              color: var(--tenue); background: none; border: 0; cursor: pointer; font-variant-numeric: tabular-nums; }
+  .vi-fecha span { display: block; }
+  .vi-fecha b { font-weight: 600; color: var(--texto); }
+  .vi-fecha .hay { color: var(--verde); }
+  .vi-fecha.sola { width: auto; text-align: right; }
   .prox-ir { flex: none; color: var(--tenue); font-size: 18px; }
   .ver-cupos { display: block; width: 100%; margin: 6px 0 8px; padding: 12px; min-height: 48px; font: inherit;
                font-size: 15px; font-weight: 600; color: var(--verde); background: var(--verde-fondo);
@@ -1053,9 +1065,10 @@
       // Si la agenda ya dice «y N más, en Tareas», el renglón la repetía.
       (/class="ag-mas"/.test(tarjetaAgenda()) ? '' : renglonDeTareas()) + avisoDeNovedades();
     var prox = proximasFechas();
-    html += '<div class="seccion">Próximas fechas</div>' + (prox.length
-      ? prox.map(filaProxima).join('')
-      : '<div class="vacio">No hay talleres ni grupos en los próximos días.</div>');
+    var vienen = comoVienen();
+    if (prox.length) html += '<div class="seccion">Próximas fechas</div>' + prox.map(filaProxima).join('');
+    html += vienen;
+    if (!prox.length && !vienen) html += '<div class="vacio">No hay talleres ni grupos por venir.</div>';
     html += '<button class="ver-cupos" type="button" data-ir="cupos">Ver todos los cupos ›</button>';
     return html;
   }
@@ -1159,10 +1172,16 @@
 
   /**
    * Lo que viene: talleres, cursos y grupos confirmados que todavía no
-   * empezaron, por fecha. Los de las próximas dos semanas y, si son menos de
-   * tres, los siguientes hasta completar tres.
+   * empezaron, por fecha. Los de las próximas dos semanas, y un grupo más lejano si
+   * está entre los tres primeros. Los talleres y cursos que siguen van en comoVienen().
    */
   function proximasFechas() {
+    var tope = hoyAMedianoche().getTime() + DIAS_PROXIMAS * 86400000;
+    return porVenir().filter(function (x, i) { return x.t <= tope || (x.g && i < MINIMO_PROXIMAS); });
+  }
+
+  /** Todo lo que todavía no empezó, por fecha: ediciones y grupos confirmados. */
+  function porVenir() {
     var h = new Date(), hoy0 = new Date(h.getFullYear(), h.getMonth(), h.getDate()).getTime();
     var items = DATOS.ediciones.filter(function (e) { return e.vigente; }).map(function (e) {
       var d = new Date(e.inicio || e.fecha);
@@ -1170,9 +1189,56 @@
     }).concat(gruposEnCupos().filter(function (g) { return g.estado === 'confirmado'; }).map(function (g) {
       return { t: g.fecha ? fechaLocal(g.fecha).getTime() : NaN, g: g };
     })).filter(function (x) { return !isNaN(x.t) && x.t >= hoy0; });
-    items.sort(function (a, b) { return a.t - b.t; });
-    var tope = hoy0 + DIAS_PROXIMAS * 86400000;
-    return items.filter(function (x, i) { return x.t <= tope || i < MINIMO_PROXIMAS; });
+    return items.sort(function (a, b) { return a.t - b.t; });
+  }
+
+  /**
+   * «¿Cómo vienen las inscripciones?» (lo que Leo pregunta en los chats, 28/12): lo que
+   * empieza después de las próximas dos semanas, por mes, talleres por un lado y curso
+   * por otro. Un renglón por taller con sus fechas al lado: doce fechas de a una
+   * hacían la portada larguísima. Al tocar una fecha se abre su tarjeta en Cupos.
+   */
+  function comoVienen() {
+    var tope = hoyAMedianoche().getTime() + DIAS_PROXIMAS * 86400000;
+    var bloques = [], porClave = {};
+    porVenir().forEach(function (x) {
+      if (!x.e || x.t <= tope) return;
+      var e = x.e, f = new Date(x.t), clave = f.getFullYear() + '-' + f.getMonth() + (e.esCurso ? 'c' : 't');
+      var b = porClave[clave];
+      if (!b) bloques.push(b = porClave[clave] = { curso: e.esCurso, mes: MESES_LARGOS[f.getMonth()], anotados: 0, filas: [] });
+      b.anotados += e.anotados || 0;
+      var nombre = e.esCurso ? grupoCorto(e) : tallerCorto(e.titulo);
+      var fila = b.filas.filter(function (r) { return !e.esCurso && r.nombre === nombre; })[0];
+      if (!fila) b.filas.push(fila = { nombre: nombre, fechas: [] });
+      fila.fechas.push({ e: e, f: f });
+    });
+    if (!bloques.length) return '';
+    return '<div class="seccion">Cómo vienen las inscripciones</div>' + bloques.map(function (b) {
+      return '<div class="tarjeta vienen"><div class="vi-mes"><b>' + (b.curso ? 'Curso de ' : 'Talleres de ') + b.mes + '</b><span>' +
+          b.anotados + (b.anotados === 1 ? ' anotado' : ' anotados') + '</span></div>' +
+        b.filas.map(function (r) {
+          return '<div class="vi-fila"><span class="vi-nom">' + esc(r.nombre) + '</span><span class="vi-fechas">' + r.fechas.map(function (x) {
+            var dia = x.e.fechaEsMes ? '' : DIAS_SEMANA[x.f.getDay()] + ' ' + x.f.getDate();
+            return '<button class="vi-fecha' + (dia ? '' : ' sola') + '" type="button" data-abrir="' + esc(x.e.id) + '">' + lugaresCortos(x.e, dia) + '</button>';
+          }).join('') + '</span></div>';
+        }).join('') + '</div>';
+    }).join('');
+  }
+  /** «mié 3 · 0 de 12» y abajo «12 libres»; o «Lleno», los de más, o el cupo sin cargar. */
+  function lugaresCortos(e, dia) {
+    return '<span>' + (dia ? dia + ' · ' : '') + '<b' + (e.anotados > 0 ? ' class="hay"' : '') + '>' + e.anotados + (e.cupo === null ? '' : ' de ' + e.cupo) + '</b></span><span>' +
+      (e.cupo === null ? 'cupo sin cargar' : e.quedan > 0 ? e.quedan + (e.quedan === 1 ? ' libre' : ' libres')
+        : e.quedan === 0 ? '<b>Lleno</b>' : '<b>' + Math.abs(e.quedan) + ' de más</b>') + '</span>';
+  }
+  /** «Taller de Pan Sin Gluten con Masa Madre» → «Pan». El nombre entero está en Cupos. */
+  function tallerCorto(titulo) {
+    var t = String(titulo || '').replace(/^.*?\b(?:taller|curso)\s+de\s+/i, '').replace(/\s+(?:sin|con|vegan[oa]s?|y)\s.*$/i, '').trim();
+    return t ? t.charAt(0).toUpperCase() + t.slice(1) : String(titulo || '');
+  }
+  /** «Marzo 2027 (Jueves 10-12h)» → «Jueves 10-12h»: el mes ya está arriba. */
+  function grupoCorto(e) {
+    var m = /\(([^)]+)\)/.exec(e.subtitulo || '');
+    return m ? m[1] : (e.subtitulo || e.edicion || e.titulo);
   }
 
   var DIAS_SEMANA = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
