@@ -1187,6 +1187,35 @@ else { fallas++; console.log('  FALLA recibirEstado aparece ' + cuantos + ' vece
   else { fallas++; console.log('  FALLA el acompañante queda debajo de quien lo trae\n        ' + [i('Bea Prueba'), i('Zoe Prueba'), i('Acompañante sin nombre de Zoe Prueba')]); }
 }
 
+// 29/12 (Leo: «chequeá cómo quedó, más que nada lo visual»): las fechas se leen igual
+// que en Hoy, y la tarjeta de Cupos lleva la fecha y cuántos van en un solo renglón.
+{
+  console.log('\n--- Las fechas se leen igual en todas las solapas ---');
+  const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+  const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const dma = (f) => ('0' + f.getDate()).slice(-2) + '/' + ('0' + (f.getMonth() + 1)).slice(-2) + '/' + f.getFullYear();
+  const linda = (f) => DIAS[f.getDay()] + ' ' + f.getDate() + ' de ' + MESES[f.getMonth()];
+  const viene = new Date(); viene.setHours(12, 0, 0, 0); viene.setDate(viene.getDate() + 40);
+  const vieja = new Date(viene.getFullYear() - 2, 4, 9, 12);
+  const ed = (id, f, mas) => Object.assign({ id, titulo: 'Taller de prueba', subtitulo: dma(f), edicion: 'Taller de prueba — ' + dma(f), inicio: f.toISOString(), fecha: f.toISOString(),
+    anotados: 1, cupo: 12, quedan: 11, ocupacion: 1 / 12, abierta: true, vigente: true, recaudado: 100, saldo: 0, pendientes: [], restricciones: [],
+    personas: [{ nombre: 'Persona ' + id, estadoPago: 'completo', hoja: 'H', fila: id.length }] }, mas);
+  const est = { forma: 3, generadoEn: new Date().toISOString(), hoy: new Date().toISOString(), giftCards: [], espera: [], alertas: [], fueraDeCupo: [],
+    resumen: { tikzet: { entradas: 0, recaudado: 0, porEdicion: [], historico: { entradas: 0 } } },
+    ediciones: [ed('viene', viene), ed('vieja-x', vieja, { vigente: false, abierta: false })] };
+  const u = cargarUI(est);
+  const cu = u.vistaCupos(), ge = u.vistaGente('');
+  const chf = (que, bien, d) => { corridos++; if (bien) console.log('  ok    ' + que); else { fallas++; console.log('  FALLA ' + que + '\n        ' + d); } };
+  chf('en Cupos la fecha va con su día y al lado cuántos van',
+    cu.indexOf('<div class="cupo-fila"><div class="cual">' + linda(viene) + '</div><div class="cifra"><span class="grande">1</span><span class="de">de 12</span></div></div>') !== -1, cu.slice(0, 700));
+  chf('los lugares libres siguen a la vista, al pie de la tarjeta', /class="pie"><span><b>11<\/b> lugares libres<\/span>/.test(cu), cu.slice(0, 900));
+  chf('en Gente, el taller arriba y su fecha abajo', ge.indexOf('Taller de prueba<small>' + linda(viene) + '</small>') !== -1, ge.slice(0, 500));
+  chf('lo que pasó otro año lleva el año', ge.indexOf(linda(vieja) + ' de ' + vieja.getFullYear() + '<') !== -1 && ge.indexOf(linda(viene) + ' de ') === -1, ge);
+  chf('no queda ninguna fecha con barras en Cupos ni en Gente', !/\d\d\/\d\d\/\d{4}/.test(cu + ge), (cu + ge).match(/.{40}\d\d\/\d\d\/\d{4}/));
+  const css = require('fs').readFileSync(require('path').join(__dirname, '../apps-script/Index.html'), 'utf8');
+  chf('lo plegado se ve como botón, con una sola flecha', /details:not\(\[class\]\) > summary::after \{ content: '▾'/.test(css) && !/<details[^>]*><summary>[^\n]*▾<\/summary>/.test((cu + ge).replace(/<details class[\s\S]*?<\/summary>/g, '')), 'quedó una flecha escrita');
+}
+
 // Revisión de diseño del 5/10: contraste AA (4,5) en los dos modos y 44 px para el dedo.
 {
   console.log('\n--- Contraste y tamaño táctil ---');
@@ -1489,8 +1518,8 @@ console.log('\n--- Tareas: recordatorios de la planilla y To Do ---');
   chequear('en Gente, sin buscar, arriba la gente de fechas que vienen y las pasadas plegadas con su cuenta',
     pos(genteSin, 'Ana Prueba') !== -1 && pos(genteSin, 'Ana Prueba') < pos(genteSin, '<details id="gentePasada"') &&
     pos(genteSin, 'Beto Prueba') > pos(genteSin, '<details id="gentePasada"') && (genteSin.match(/Beto Prueba/g) || []).length === 1 &&
-    /De fechas que ya pasaron \(2\) ▾<\/summary>[\s\S]*Beto Prueba[\s\S]*Ceci Prueba[\s\S]*<\/details>/.test(genteSin) &&
-    /<details class="gente-grupo" data-gente="ev1"><summary><span>Taller · que viene<\/span><b>1 ▾/.test(genteSin) &&
+    /De fechas que ya pasaron \(2\)<\/summary>[\s\S]*Beto Prueba[\s\S]*Ceci Prueba[\s\S]*<\/details>/.test(genteSin) &&
+    /<details class="gente-grupo" data-gente="ev1"><summary><span>Taller<small>que viene<\/small><\/span><b>1 ▾/.test(genteSin) &&
     !/<details id="gentePasada" open/.test(genteSin), genteSin.replace(/<[^>]+>/g, ' '));
   chequear('al buscar en Gente aparecen también las de fechas pasadas, sin plegar',
     /Beto Prueba/.test(genteBusca) && !/gentePasada/.test(genteBusca) && /Inscriptos \(1\)/.test(genteBusca) && !/Ana Prueba/.test(genteBusca), genteBusca.replace(/<[^>]+>/g, ' '));
