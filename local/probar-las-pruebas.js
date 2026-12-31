@@ -910,6 +910,8 @@ const MUTACIONES = [
    "    return { tareas: [], error: ERROR_TODO_LEER };\n  }\n}", "    throw err;\n  }\n}"],
   ['la página muestra los montos de los títulos en Tareas', INDEX,
    "    var titulo = sinMontos(x.titulo);", "    var titulo = x.titulo;"],
+  ['«3.100 en total» se ve en Tareas', INDEX,
+   ".replace(MONTO_EN_TOTAL, '$1un monto$2')", ""],
   ['Tareas pone los atrasados del más nuevo al más viejo', INDEX,
    "if (ga !== 2 && a.t !== b.t) return a.t - b.t;", "if (ga !== 2 && a.t !== b.t) return ga === 0 ? b.t - a.t : a.t - b.t;"],
   ['Tareas manda los atrasados al final', INDEX,
