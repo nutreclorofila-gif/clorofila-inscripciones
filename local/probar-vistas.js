@@ -259,7 +259,14 @@ console.log('\n--- El curso se cuenta y se ordena por cuándo empieza ---');
   const G = cargar();
   const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
   const COMO_SE_DICE = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','setiembre','octubre','noviembre','diciembre'];
-  const hoy = new Date();
+  // El día va fijo en el 20: desde el 17/12 un curso a más de tres semanas va en otra
+  // sección, y con la fecha real esta prueba fallaba sola los primeros días de cada mes.
+  const DeVerdad = Date, ahora = new Date();
+  const hoy = new Date(ahora.getFullYear(), ahora.getMonth(), 20, 12);
+  global.Date = class extends DeVerdad {
+    constructor(...a) { if (a.length) super(...a); else super(hoy.getTime()); }
+    static now() { return hoy.getTime(); }
+  };
   const dd = (n) => (n < 10 ? '0' : '') + n;
   const conCurso = (mes) => {
     const curso = 'Curso de cocina — ' + MESES[mes.getMonth()] + ' ' + mes.getFullYear() + ' (Jueves 10-12h)';
@@ -296,6 +303,7 @@ console.log('\n--- El curso se cuenta y se ordena por cuándo empieza ---');
   corridos++;
   if (esteMes === 'este mes') console.log('  ok    el curso de este mes dice "este mes", no cuántos días faltan para fin de mes');
   else { fallas++; console.log('  FALLA el curso de este mes dice "' + esteMes + '"'); }
+  global.Date = DeVerdad;
 }
 
 // Una fila del Panel con el Cupo sin cargar ya no desaparece: la tarjeta tiene
@@ -764,7 +772,7 @@ console.log('\n--- Solapa Grupos (Eventos y empresas) ---');
   cursoUI.abrir('ed-cl1');
   const vcl2 = cursoUI.vistaCupos();
   if (secc !== -1 && q('Curso Pronto') < q('Grupo Sin Fecha') && q('Grupo Sin Fecha') < secc && secc < q('Curso Lejos Dos') && q('Curso Lejos Dos') < q('Curso Lejos Uno')
-      && renglones.length === 2 && /Curso Lejos Uno<\/span><span class="cr-cuenta"><b>1 de 14<\/b>/.test(vcl) && !/data-copiar="ed-cl1"/.test(vcl)
+      && renglones.length === 2 && /Curso Lejos Uno<small>1 esperando, y hay lugar<\/small><\/span><span class="cr-cuenta"><span><b class="hay">1 de 14<\/b><\/span><span>13 libres<\/span>/.test(vcl) && !/data-copiar="ed-cl1"/.test(vcl)
       && /Todavía no se anotó nadie|data-copiar="ed-cl1"/.test(vcl2.slice(vcl2.indexOf('Curso Lejos Uno')))) {
     console.log('  ok    los cursos que empiezan en más de tres semanas van juntos al final, un renglón cada uno, por fecha, y se abren al tocarlos');
   } else { fallas++; console.log('  FALLA los cursos lejanos en Cupos: ' + [q('Curso Pronto'), q('Grupo Sin Fecha'), secc, q('Curso Lejos Dos'), q('Curso Lejos Uno'), renglones.length].join(', ')); }
@@ -1213,7 +1221,32 @@ else { fallas++; console.log('  FALLA recibirEstado aparece ' + cuantos + ' vece
   chf('lo que pasó otro año lleva el año', ge.indexOf(linda(vieja) + ' de ' + vieja.getFullYear() + '<') !== -1 && ge.indexOf(linda(viene) + ' de ') === -1, ge);
   chf('no queda ninguna fecha con barras en Cupos ni en Gente', !/\d\d\/\d\d\/\d{4}/.test(cu + ge), (cu + ge).match(/.{40}\d\d\/\d\d\/\d{4}/));
   const css = require('fs').readFileSync(require('path').join(__dirname, '../apps-script/Index.html'), 'utf8');
-  chf('lo plegado se ve como botón, con una sola flecha', /details:not\(\[class\]\) > summary::after \{ content: '▾'/.test(css) && !/<details[^>]*><summary>[^\n]*▾<\/summary>/.test((cu + ge).replace(/<details class[\s\S]*?<\/summary>/g, '')), 'quedó una flecha escrita');
+  chf('lo plegado se ve como botón, con una sola flecha', /\.fl, details:not\(\[class\]\) > summary::after, details\.rec > summary::after \{\s*content: ''/.test(css) && !/[▾▴]/.test(cu + ge) && /class="fl"/.test(cu) && /class="fl"/.test(ge), 'quedó una flecha escrita');
+  // 1/1: doce talleres de febrero eran doce tarjetas grandes.
+  const lejos = (n, mas) => ed('lejos-' + n, new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() + 30 + n), mas);
+  const cerca = lejos(-20);
+  const conLejos = (l) => cargarUI(Object.assign({}, est, { ediciones: [cerca].concat(l) })).vistaCupos();
+  const cuatro = conLejos([lejos(4), lejos(1, { titulo: 'Taller de Pan Sin Gluten', pendientes: [{}] }), lejos(2, { abierta: false }), lejos(3)]);
+  const sl = cuatro.slice(cuatro.indexOf('Talleres que vienen más adelante (4)'));
+  const dia = (n) => linda(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() + 30 + n));
+  chf('los talleres que faltan más de tres semanas van juntos, un renglón cada uno y por fecha',
+    cuatro.indexOf('Talleres que vienen más adelante (4)') > cuatro.indexOf('cupo-fila') && (sl.match(/class="curso-renglon"/g) || []).length === 4 &&
+    [1, 2, 3, 4].map((n) => sl.indexOf(dia(n))).every((p, i, a) => p !== -1 && (!i || p > a[i - 1])), sl.slice(0, 900));
+  chf('el renglón dice el taller, cuántos van, los libres, y avisa si falta un pago o está cerrado',
+    sl.indexOf('<span class="cr-nom">Pan<small>' + dia(1) + ' · 1 con el pago pendiente</small></span><span class="cr-cuenta"><span><b class="hay">1 de 12</b></span><span>11 libres</span></span>') !== -1 &&
+    sl.indexOf(dia(2) + ' · cerrada') !== -1, sl.slice(0, 900));
+  chf('con pocos talleres lejos siguen en tarjeta', !/más adelante/.test(conLejos([lejos(1), lejos(2), lejos(3)])), '');
+  chf('las solapas quedan fijas al bajar y no tapan lo que se abre', /nav \{[^}]*position: sticky; top: 0/.test(css) && !/header \{[^}]*sticky/.test(css) && /\.cabeza \{ scroll-margin-top/.test(css), '');
+  chf('en Tareas, lo pendiente es un círculo vacío', /\.tilde \{[^}]*color: transparent/.test(css) && /\.tilde::before \{[^}]*border: 2px solid var\(--tenue\)/.test(css), '');
+  // Plata: un pago a favor no es «$ 0», y las cuotas van debajo del importe.
+  const plataDe = (mas) => cargarUI(Object.assign({}, est, { tikzet: est.resumen.tikzet, ediciones: [ed('viene', viene, mas)] })).vistaPlata();
+  const persona = (x) => ({ nombre: 'Ana Prueba', hoja: 'H', fila: 2, estadoPago: x });
+  chf('en Plata, quien entra con un pago anterior dice «Cubierto» y no «$ 0»',
+    /class="importe"><small>Cubierto<\/small><\/span>/.test(plataDe({ recaudado: 0, personas: [persona('cubierto')] })) &&
+    !/Cubierto/.test(plataDe({ recaudado: 0, personas: [persona('cubierto'), persona('sin_pago')] })), plataDe({ recaudado: 0, personas: [persona('cubierto')] }).slice(0, 1500));
+  chf('en Plata, las cuotas que faltan van debajo de lo cobrado', /<small>\+ \$\s?4\.800 en cuotas<\/small>/.test(plataDe({ recaudado: 9600, porVencer: 4800, personas: [persona('al_dia')] })), '');
+  const curso = cargarUI(Object.assign({}, est, { ediciones: [ed('viene', viene, { titulo: 'Curso de cocina', subtitulo: 'Marzo 2099 (Jueves 10-12h)' }), ed('vieja-x', vieja, { titulo: 'Curso de cocina', subtitulo: 'Marzo 2020 (Jueves 10-12h)', vigente: false })] })).vistaGente('');
+  chf('el grupo del curso se lee «Marzo · Jueves 10-12h», con el año solo si ya pasó', />Marzo · Jueves 10-12h</.test(curso) && />Marzo 2020 · Jueves 10-12h</.test(curso), curso.slice(0, 900));
 }
 
 // Revisión de diseño del 5/10: contraste AA (4,5) en los dos modos y 44 px para el dedo.
@@ -1355,7 +1388,9 @@ console.log('\n--- Hoy: la agenda del día ---');
 
   const hostil = inicio({ eventos: [ev('<img src=x onerror=alert(1)>Fulano Test', false, '10:00'), ev('"><script>alert(2)</script>', true)] },
     { visitas: [{ nombre: '<b>Mengana Prueba</b>', hora: '<i>9</i>', edicion: '<u>x</u>' }], recordatoriosHoy: [{ que: '<svg onload=alert(3)>', hora: '' }] });
-  const agendaHostil = hostil.split('Cómo vienen')[0];
+  // Hasta donde termina la agenda: desde tres semanas antes del tapeo abajo van las
+  // próximas fechas, que tienen su propia <b>, y esta prueba iba a fallar sola el 21/1.
+  const agendaHostil = hostil.split(/Cómo vienen|class="prox"/)[0];
   chequear('los títulos y nombres con HTML se escapan: no queda ninguna etiqueta de afuera',
     !/<(img|script|svg|b>|i>|u>)/.test(agendaHostil) && /&lt;img src=x onerror=alert\(1\)&gt;Fulano Test/.test(agendaHostil), agendaHostil.slice(0, 400));
 
@@ -1521,7 +1556,7 @@ console.log('\n--- Tareas: recordatorios de la planilla y To Do ---');
     pos(genteSin, 'Ana Prueba') !== -1 && pos(genteSin, 'Ana Prueba') < pos(genteSin, '<details id="gentePasada"') &&
     pos(genteSin, 'Beto Prueba') > pos(genteSin, '<details id="gentePasada"') && (genteSin.match(/Beto Prueba/g) || []).length === 1 &&
     /De fechas que ya pasaron \(2\)<\/summary>[\s\S]*Beto Prueba[\s\S]*Ceci Prueba[\s\S]*<\/details>/.test(genteSin) &&
-    /<details class="gente-grupo" data-gente="ev1"><summary><span>Taller<small>que viene<\/small><\/span><b>1 ▾/.test(genteSin) &&
+    /<details class="gente-grupo" data-gente="ev1"><summary><span>Taller<small>que viene<\/small><\/span><b>1<i class="fl"><\/i><\/b>/.test(genteSin) &&
     !/<details id="gentePasada" open/.test(genteSin), genteSin.replace(/<[^>]+>/g, ' '));
   chequear('al buscar en Gente aparecen también las de fechas pasadas, sin plegar',
     /Beto Prueba/.test(genteBusca) && !/gentePasada/.test(genteBusca) && /Inscriptos \(1\)/.test(genteBusca) && !/Ana Prueba/.test(genteBusca), genteBusca.replace(/<[^>]+>/g, ' '));

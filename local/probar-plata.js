@@ -1032,6 +1032,16 @@ caso(
 // --- 26/12: qué entró en 7 días y qué espera el «entró» de Leo (datos inventados) ---
 {
   const hoyM = new Date(2026, 11, 26, 12), eM = G.paraElTelefono(G.construirEstado(require('./ejemplo-plata.js')(hoyM), hoyM));
+  // Los datos inventados son del 26/12: la página se dibuja como ese día, o la prueba
+  // falla sola cuando los tapeos de febrero ya pasaron.
+  const conReloj = (dia, hacer) => {
+    const DeVerdad = Date;
+    global.Date = class extends DeVerdad {
+      constructor(...a) { if (a.length) super(...a); else super(dia.getTime()); }
+      static now() { return dia.getTime(); }
+    };
+    try { return hacer(); } finally { global.Date = DeVerdad; }
+  };
   const cuales = (l) => l.map(x => [x.nombre.split(' ')[0], x.monto, x.dia.slice(0, 5), x.medio, x.que].join('/')).join(' ');
   caso('«Entró» trae cada pago una sola vez, lo más nuevo primero', 'el regalo usado, la cuota 1 y lo de hace 7 días no van', () => {
     const r = cuales(eM.movimientos.entro);
@@ -1062,7 +1072,7 @@ caso(
   caso('Cupos dice una sola vez cuántos lugares quedan y cuántos pagos no tienen fecha, sin montos', '', () =>
     ((txt(cM).match(/quedan 17 para vender · 4 pagos sin fecha/g) || []).length === 1 && !/\$/.test(cM)) || txt(cM).slice(0, 300));
   caso('cada tapeo dice los que quedan para vender, y en ningún lado los que ya están pagos como libres', '29/12: «11 libres» en cada fecha y eran 11 entre las dos', () => {
-    const c = txt(cM), h = txt(uM.vistaInicio()), libres = eM.ediciones.filter(e => eM.tapeo.ids.indexOf(e.id) !== -1).map(e => e.quedan);
+    const c = txt(cM), h = txt(conReloj(hoyM, () => uM.vistaInicio())), libres = eM.ediciones.filter(e => eM.tapeo.ids.indexOf(e.id) !== -1).map(e => e.quedan);
     if ((c.match(/17 para vender entre las 2 fechas/g) || []).length !== 2) return 'Cupos: ' + c.slice(0, 500);
     if (!/17 para vender/.test(h)) return 'Hoy: ' + h.slice(0, 900);
     return libres.every(n => (c + h).indexOf(n + ' lugares libres') === -1 && (c + h).indexOf(n + ' libres') === -1) || 'sigue diciendo libres: ' + libres;

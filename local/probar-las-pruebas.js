@@ -203,7 +203,7 @@ const MUTACIONES = [
   ['las restricciones no se muestran en su actividad', INDEX,
    "        '</div>' +\n      '</button>' +\n      restriccionesDe(e) +\n", "        '</div>' +\n      '</button>' +\n"],
   ['las restricciones no se muestran en el renglón del curso', INDEX,
-   "(abierta ? '▴' : '▾') + '</span>' +\n      '</button>' +\n      restriccionesDe(e) +\n", "(abierta ? '▴' : '▾') + '</span>' +\n      '</button>' +\n"],
+   "(abierta ? FLECHA_ARRIBA : FLECHA) +\n      '</button>' +\n      restriccionesDe(e) +\n", "(abierta ? FLECHA_ARRIBA : FLECHA) +\n      '</button>' +\n"],
   ['«no sé» vuelve a contar como restricción', CODIGO,
    "|ns|nose|no[ ]s[eé]|no[ ]lo[ ]s[eé]|no[ ]sabe", ""],
   ['la restricción se muestra sin escapar', INDEX,
@@ -424,7 +424,7 @@ const MUTACIONES = [
   ['Gente vuelve a la fecha con barras', INDEX, "esc(fechaLinda(e.subtitulo)) + '</small>'", "esc(e.subtitulo) + '</small>'"],
   ['lo que pasó otro año pierde el año', INDEX, "(f < hoy && f.getFullYear() !== hoy.getFullYear() ? ' de ' + f.getFullYear() : '')", "''"],
   ['la tarjeta de Cupos deja de decir los lugares libres', INDEX, "'<b>' + e.quedan + '</b> ' + (e.quedan === 1 ? 'lugar libre' : 'lugares libres')", "''"],
-  ['lo plegado pierde la flecha', INDEX, "details:not([class]) > summary::after { content: '▾'", "details:not([class]) > summary::after { content: ''"],
+  ['lo plegado pierde la flecha', INDEX, ".fl, details:not([class]) > summary::after, details.rec > summary::after {", ".fl, details.rec > summary::after {"],
   ['Hoy deja de decir cómo vienen las inscripciones', INDEX, "    html += vienen;\n", ""],
   ['«Cómo vienen» repite lo de las próximas dos semanas', INDEX, "if (!x.e || x.t <= tope) return;", "if (!x.e) return;"],
   ['«Cómo vienen» mezcla talleres y curso del mismo mes', INDEX, "+ (e.esCurso ? 'c' : 't');", "+ 't';"],
@@ -471,7 +471,7 @@ const MUTACIONES = [
    "  if (/^cerrad/.test(e)) return 'hecho';\n", ""],
   // Cupos y Plata más ordenados (17/12).
   ['los cursos lejanos vuelven a ir en tarjetas grandes', INDEX,
-   "  var DIAS_CURSO_LEJOS = 21;", "  var DIAS_CURSO_LEJOS = 100000;"],
+   "  var DIAS_CURSO_LEJOS = 21,", "  var DIAS_CURSO_LEJOS = 100000,"],
   ['una fila de PRUEBA vuelve a la lista de espera', CODIGO,
    "    .filter(function (x) { return !/\\bPRUEBA\\b/.test(String(x.nombre || '') + ' ' + String(x.quiere || '')); });", "    ;"],
   ['los grupos sin anotados vuelven uno por uno en Plata', INDEX,
@@ -964,7 +964,30 @@ const MUTACIONES = [
   ['la marca «no inscripta» vuelve a fuera de cupo', CODIGO,
    "esFilaDePrueba(f) || esNoInscripta(f)) return false;", "esFilaDePrueba(f)) return false;"],
   ['un ✓ de otro día se manda con la fila equivocada', INDEX,
-   "{ tipo: 'recordatorio', fila: rec.fila, clave: rec.clave }, d.titulo);", "{ tipo: 'recordatorio', fila: Number(d.fila) + 1, clave: rec.clave }, d.titulo);"]
+   "{ tipo: 'recordatorio', fila: rec.fila, clave: rec.clave }, d.titulo);", "{ tipo: 'recordatorio', fila: Number(d.fila) + 1, clave: rec.clave }, d.titulo);"],
+  // Cambios visuales del 1/1.
+  ['los talleres lejanos vuelven a ser una tarjeta grande cada uno', INDEX,
+   "MINIMO_TALLERES_JUNTOS = 4;", "MINIMO_TALLERES_JUNTOS = 400;"],
+  ['un solo taller lejano ya arma la lista', INDEX,
+   "MINIMO_TALLERES_JUNTOS = 4;", "MINIMO_TALLERES_JUNTOS = 1;"],
+  ['el renglón de un taller lejano calla el pago pendiente', INDEX,
+   "e.pendientes.length ? [e.pendientes.length + ' con el pago pendiente'] : []);", "[]);"],
+  ['el renglón de un taller lejano calla que está cerrado', INDEX,
+   "var notas = (e.abierta ? [] : ['cerrada']).concat(", "var notas = [].concat("],
+  ['el renglón calla que alguien espera', INDEX,
+   "esperan ? [esperan + (hayLugar(e) && e.abierta ? ' esperando, y hay lugar' : ' esperando lugar')] : [],", "[],"],
+  ['Plata vuelve a decir $ 0 de quien usa un pago anterior', INDEX,
+   "return p.estadoPago === 'cubierto'; })\n", "return false; })\n"],
+  ['Plata dice «Cubierto» con alguien sin pagar', INDEX,
+   "e.personas.length && e.personas.every(function (p)", "e.personas.length && e.personas.some(function (p)"],
+  ['Plata calla las cuotas que faltan', INDEX,
+   "(e.porVencer ? '<small>+ ' + plata(e.porVencer) + ' en cuotas</small>' : '')", "''"],
+  ['el grupo del curso de otro año no dice el año', INDEX,
+   "Number(m[2]) < new Date().getFullYear() ? ' ' + m[2] : '')", "false ? ' ' + m[2] : '')"],
+  ['lo pendiente vuelve a verse tildado', INDEX,
+   "background: none; color: transparent; font: inherit; font-size: 16px;", "background: none; color: var(--verde); font: inherit; font-size: 16px;"],
+  ['las solapas se van al bajar', INDEX,
+   "        position: sticky; top: 0; z-index: 10; background: var(--fondo); border-bottom: 1px solid var(--linea); }", "        background: var(--fondo); }"]
 ];
 
 const original = {};
