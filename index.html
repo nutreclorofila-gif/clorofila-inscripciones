@@ -55,8 +55,7 @@
 
   /* --- encabezado --- */
   header {
-    position: sticky; top: 0; z-index: 10; background: var(--fondo);
-    padding: 14px 0 8px; border-bottom: 1px solid var(--linea);
+    padding: 14px 0 2px;
   }
   .tituloFila { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
   h1 { margin: 0; font-size: 19px; letter-spacing: -0.01em; font-weight: 700; }
@@ -82,7 +81,15 @@
   /* --- solapas --- */
   /* 22/12 (Leo: «iba a buscar los regalos y no los encontré»): la tira se cortaba y la
      última solapa quedaba afuera. Ocho en dos renglones: todas a la vista, sin deslizar. */
-  nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 12px 0 16px; }
+  /* 1/1: al bajar quedaba fijo el título y las solapas se iban: para cambiar de pantalla
+     había que volver arriba. Ahora lo que queda fijo son las solapas. */
+  nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0 -14px 8px; padding: 8px 14px;
+        position: sticky; top: 0; z-index: 10; background: var(--fondo); border-bottom: 1px solid var(--linea); }
+  nav:empty { display: none; }
+  main { padding-top: 8px; }
+  main > .seccion:first-child { margin-top: 8px; }
+  /* Lo que se abre desde otra pantalla no puede quedar tapado por las solapas. */
+  .cabeza { scroll-margin-top: 126px; }
   .solapa {
     flex: 1 0 auto; border: none; background: var(--crema); color: var(--texto);
     border-radius: 12px; padding: 9px 2px; font: inherit; font-size: 13.5px; cursor: pointer; white-space: nowrap;
@@ -156,17 +163,21 @@
   .grupo .sub { font-size: 13px; color: var(--tenue); margin-top: 2px; }
   .grupo .dato { font-size: 14px; margin-top: 8px; }
   .grupo .dato b { font-weight: 600; }
-  .importe { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .importe { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+  .importe small { display: block; font-size: 12px; font-weight: 400; color: var(--tenue); }
   .pie-nota { font-size: 12px; color: var(--tenue); padding: 8px 0 0; }
   .por-confirmar { border-left: 3px solid var(--ambar); padding-left: 10px; }
   .tapeo { background: var(--verde-fondo); border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; font-size: 14px; }
   .tapeo.justo { box-shadow: inset 3px 0 0 var(--rojo); }
   .vacio-renglon { font-size: 13px; color: var(--tenue); padding: 10px 0; border-bottom: 1px solid var(--linea); overflow-wrap: anywhere; }
   .curso-renglon + .curso-renglon { border-top: 1px solid var(--linea); }
-  .curso-renglon .cabeza { display: flex; align-items: center; gap: 10px; padding: 12px 14px; }
+  .curso-renglon .cabeza { display: flex; align-items: center; gap: 10px; padding: 10px 14px; min-height: 56px; }
   .cr-nom { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
-  .cr-cuenta { font-size: 14px; color: var(--tenue); white-space: nowrap; }
-  .cr-cuenta b { color: var(--texto); font-weight: 600; }
+  .cr-nom small { display: block; font-size: 13px; font-weight: 400; color: var(--tenue); }
+  .cr-cuenta { font-size: 13px; color: var(--tenue); white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+  .cr-cuenta span { display: block; }
+  .cr-cuenta b { color: var(--texto); font-weight: 600; font-size: 14px; }
+  .cr-cuenta .hay { color: var(--verde); }
   .g-filas { margin-top: 8px; }
   .g-fila { display: flex; gap: 10px; font-size: 14px; padding: 5px 0; border-top: 1px solid var(--linea); }
   .g-fila:first-child { border-top: 0; }
@@ -192,9 +203,9 @@
   .aviso.alta  { background: var(--rojo-fondo); border-color: var(--rojo); }
   .aviso.media { background: var(--ambar-fondo); border-color: var(--linea); }
   .aviso.info  { background: var(--verde-fondo); border-color: var(--linea); }
-  .aviso .q { font-size: 15px; font-weight: 600; }
+  .aviso .q { font-size: 15px; font-weight: 600; text-wrap: pretty; }
   .aviso.nuevo { border-color: var(--verde); }
-  .aviso .p { font-size: 13px; color: var(--tenue); margin-top: 3px; }
+  .aviso .p { font-size: 13px; color: var(--tenue); margin-top: 3px; text-wrap: pretty; }
   /* Tareas: recordatorios de la planilla y To Do, cada uno con su ✓ (2/12). El botón
      mide 48 px: se toca con el pulgar y al lado hay otros renglones. */
   .tarea { display: flex; align-items: center; gap: 10px; background: var(--papel); border: 1px solid var(--linea);
@@ -212,10 +223,14 @@
                   background: var(--verde-fondo); color: var(--verde); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
   .mover small { display: block; font-size: 12px; font-weight: 400; }
   .tarea-d .imp { color: var(--ambar); font-weight: 600; }
-  .tilde { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--linea);
-           background: var(--verde-fondo); color: var(--verde); font: inherit; font-size: 22px; font-weight: 700;
+  /* 1/1: con el ✓ ya pintado de verde, lo pendiente parecía hecho. Un círculo vacío,
+     como en el To Do; el ✓ aparece al tocarlo. Se toca en los 48 px enteros. */
+  .tilde { flex: none; width: 48px; height: 48px; border-radius: 50%; border: none; position: relative;
+           background: none; color: transparent; font: inherit; font-size: 16px; font-weight: 700;
            line-height: 1; cursor: pointer; padding: 0; }
-  .tilde:active { transform: scale(0.92); }
+  .tilde::before { content: ''; position: absolute; inset: 11px; border: 2px solid var(--tenue); border-radius: 50%; }
+  .tilde:active, .tilde:focus-visible { color: var(--verde); }
+  .tilde:active::before, .tilde:focus-visible::before { border-color: var(--verde); }
   .tarea-nada { color: var(--tenue); font-size: 14px; padding: 4px 2px 8px; }
   .tarea-mal { color: var(--rojo); font-size: 13px; padding: 2px 2px 8px; }
   /* El renglón de Hoy que lleva a Tareas: chico, bajo la agenda. */
@@ -291,14 +306,12 @@
                font-size: 15px; font-weight: 600; color: var(--verde); background: var(--verde-fondo);
                border: none; border-radius: 12px; cursor: pointer; text-align: center; }
   .grupo-recs { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--tenue); margin: 10px 0 2px; }
-  details.rec { border-left: 4px solid var(--linea); padding: 0 0 0 10px; margin-bottom: 4px; }
+  details.rec { background: var(--papel); border: 1px solid var(--linea); border-left-width: 4px; border-radius: 12px; padding: 0 12px; margin-bottom: 6px; }
   details.rec.alta { border-left-color: var(--rojo); }
   /* 44 px de alto: con 28 px se tocaba el renglón de al lado (revisión del 5/10). */
   /* La flecha va a la derecha: pegada al texto caía sola en otro renglón. */
   details.rec > summary { color: var(--texto); font-size: 14px; padding: 12px 0; min-height: 44px; box-sizing: border-box;
     display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  details.rec > summary::after { content: '▾'; color: var(--tenue); flex: none; }
-  details.rec[open] > summary::after { content: '▴'; }
   details.rec .p { font-size: 13px; color: var(--tenue); padding-bottom: 6px; }
   /* Responder un recordatorio desde el celu (Leo, 5/10). */
   .responder {
@@ -327,8 +340,12 @@
   details:not([class]) { margin: 8px 0; }
   details:not([class]) > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px;
     background: var(--crema); color: var(--texto); border-radius: 12px; padding: 10px 14px; }
-  details:not([class]) > summary::after { content: '▾'; color: var(--tenue); flex: none; }
-  details:not([class])[open] > summary::after { content: '▴'; }
+  /* Una sola flecha en toda la app: la letra «▾» se veía como un punto. */
+  .fl, details:not([class]) > summary::after, details.rec > summary::after {
+    content: ''; display: inline-block; flex: none; width: 8px; height: 8px; margin: -4px 3px 0 6px; vertical-align: middle;
+    border: solid var(--tenue); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .fl.arriba, details[open] > summary .fl, details:not([class])[open] > summary::after, details.rec[open] > summary::after {
+    transform: rotate(225deg); margin-top: 4px; }
   .vacio { color: var(--tenue); font-size: 15px; padding: 26px 4px; text-align: center; }
   .buscador {
     width: 100%; font: inherit; font-size: 16px; padding: 11px 14px; margin-bottom: 12px;
@@ -923,6 +940,8 @@
     sin_pago: 'Sin pago', revisar: 'Revisar', incobrable: 'Incobrable'
   };
 
+  var FLECHA = '<i class="fl"></i>', FLECHA_ARRIBA = '<i class="fl arriba"></i>';
+
   /* ---------- render ---------- */
   function pintarTodo() {
     document.getElementById('sello').textContent =
@@ -1343,15 +1362,24 @@
     var esCursoLejano = function (e) { return e.esCurso && cuando(e.inicio || e.fecha) > lejos && cuando(e.inicio || e.fecha) !== Infinity; };
     var cursosLejos = porFecha(vigentes.filter(esCursoLejano));
     vigentes = vigentes.filter(function (e) { return !esCursoLejano(e); });
+    // 1/1: con febrero cargado eran doce tarjetas grandes, casi todas en cero. Los talleres
+    // que faltan más de tres semanas van igual que los cursos. Con pocos, siguen en tarjeta.
+    var talleresLejos = porFecha(vigentes.filter(function (e) { var t = cuando(e.inicio || e.fecha); return !e.esCurso && t > lejos && t !== Infinity; }));
+    if (talleresLejos.length < MINIMO_TALLERES_JUNTOS) talleresLejos = [];
+    vigentes = vigentes.filter(function (e) { return talleresLejos.indexOf(e) === -1; });
     var filas = vigentes.map(function (e) { return { t: cuando(e.inicio || e.fecha), html: tarjeta(e) }; })
       .concat(gruposEnCupos().filter(function (g) { return !grupoPaso(g); }).map(function (g) { return { t: g.fecha ? fechaLocal(g.fecha).getTime() : Infinity, html: tarjetaGrupoEnCupos(g) }; }));
     // Con la misma fecha va primero la edición (sort es estable).
     filas.sort(function (a, b) { return a.t === b.t ? 0 : (a.t < b.t ? -1 : 1); });
     html += renglonDeTapeo();
     html += filas.map(function (f) { return f.html; }).join('');
+    if (talleresLejos.length) {
+      html += '<div class="seccion">Talleres que vienen más adelante (' + talleresLejos.length + ')</div>' +
+        '<div class="tarjeta">' + talleresLejos.map(renglonDeEdicion).join('') + '</div>';
+    }
     if (cursosLejos.length) {
       html += '<div class="seccion">Curso de cocina: grupos que empiezan más adelante (' + cursosLejos.length + ')</div>' +
-        '<div class="tarjeta">' + cursosLejos.map(renglonDeCurso).join('') + '</div>';
+        '<div class="tarjeta">' + cursosLejos.map(renglonDeEdicion).join('') + '</div>';
     }
 
     // Un grupo que ya pasó y falta cerrar quedaba primero, arriba de lo que viene.
@@ -1467,7 +1495,7 @@
         '<div class="pie">' +
           '<span>' + (dia ? '<b>' + esc(dia) + '</b>' : 'Sin fecha') + '</span>' +
           (gente ? '<span>' + gente + '</span>' : '') +
-          '<span style="margin-left:auto">' + (abierta ? 'ocultar ▴' : 'ver el saldo ▾') + '</span>' +
+          '<span style="margin-left:auto">' + (abierta ? 'ocultar' + FLECHA_ARRIBA : 'ver el saldo' + FLECHA) + '</span>' +
         '</div>' +
       '</button>' +
       (abierta ? '<div class="detalle"><div class="grupo">' +
@@ -1475,16 +1503,22 @@
     '</div>';
   }
 
-  var DIAS_CURSO_LEJOS = 21;
+  var DIAS_CURSO_LEJOS = 21, MINIMO_TALLERES_JUNTOS = 4;
   /** Un grupo del curso que empieza más adelante: un renglón, y al tocarlo la gente. */
-  function renglonDeCurso(e) {
+  function renglonDeEdicion(e) {
     var abierta = ABIERTAS[e.id];
-    var cuenta = e.cupo === null ? e.anotados + ' · cupo sin cargar'
-      : e.anotados + ' de ' + e.cupo + (e.quedan === 0 ? ' · lleno' : e.quedan < 0 ? ' · ' + Math.abs(e.quedan) + ' de más' : '');
+    // Lo mismo que avisa la tarjeta grande: si alguien espera o falta un pago, se ve sin abrir.
+    var esperan = (DATOS.espera || []).filter(function (x) { return x.edicion === e.edicion && !x.yaAnotado; }).length;
+    var notas = (e.abierta ? [] : ['cerrada']).concat(
+      esperan ? [esperan + (hayLugar(e) && e.abierta ? ' esperando, y hay lugar' : ' esperando lugar')] : [],
+      e.pendientes.length ? [e.pendientes.length + ' con el pago pendiente'] : []);
+    var fecha = fechaLinda(e.subtitulo || e.edicion);
+    var nombre = e.esCurso ? grupoCorto(e) : tallerCorto(e.titulo);
+    var abajo = (e.esCurso ? (nombre === (e.subtitulo || e.edicion) ? [] : [fecha.split(' · ')[0]]) : [fecha]).concat(notas);
     return '<div class="curso-renglon">' +
       '<button class="cabeza" data-ed="' + e.id + '" aria-expanded="' + !!abierta + '">' +
-        '<span class="cr-nom">' + esc(e.subtitulo || e.edicion) + (e.abierta ? '' : ' · cerrada') + '</span>' +
-        '<span class="cr-cuenta"><b>' + esc(cuenta) + '</b> ' + (abierta ? '▴' : '▾') + '</span>' +
+        '<span class="cr-nom">' + esc(nombre) + (abajo.length ? '<small>' + esc(abajo.join(' · ')) + '</small>' : '') + '</span>' +
+        '<span class="cr-cuenta">' + lugaresCortos(e, '') + '</span>' + (abierta ? FLECHA_ARRIBA : FLECHA) +
       '</button>' +
       restriccionesDe(e) +
       (abierta ? detalleDeEdicion(e) : '') +
@@ -1547,7 +1581,7 @@
             : '') +
           // Sin montos: los importes de cada edición están en la solapa Plata.
           (e.pendientes.length ? '<span><b>' + e.pendientes.length + '</b> con el pago pendiente</span>' : '') +
-          '<span style="margin-left:auto">' + (abierta ? 'ocultar ▴' : 'ver la gente ▾') + '</span>' +
+          '<span style="margin-left:auto">' + (abierta ? 'ocultar' + FLECHA_ARRIBA : 'ver la gente' + FLECHA) + '</span>' +
         '</div>' +
       '</button>' +
       restriccionesDe(e) +
@@ -1734,7 +1768,7 @@
   function renglonGrupo(e) {
     return '<details class="gente-grupo"><summary><span>' + esc(e.grupo) + '<small>' +
       esc([sinParentesis(e.fechaTexto) || 'Sin fecha', ESTADO_GRUPO[e.estado] || e.estadoTexto || 'Sin estado'].join(' · ')) +
-      '</small></span><b>▾</b></summary><div class="grupo">' + detalleDelGrupo(e) + '</div></details>';
+      '</small></span><b>' + FLECHA + '</b></summary><div class="grupo">' + detalleDelGrupo(e) + '</div></details>';
   }
 
   /**
@@ -1813,10 +1847,12 @@
     html += conPlata.map(function (e) {
       return '<div class="persona"><div class="quien">' +
         '<div class="nom">' + esc(nombreEnPlata(e)) + '</div>' +
-        '<div class="sub">' + esc(e.titulo) + ' · ' + e.anotados + (e.anotados === 1 ? ' anotado' : ' anotados') +
-          (e.saldo ? ' · falta ' + plata(e.saldo) : '') +
-          (e.porVencer ? ' · más adelante ' + plata(e.porVencer) : '') + '</div></div>' +
-        '<span style="font-weight:700;font-variant-numeric:tabular-nums">' + plata(e.recaudado) + '</span></div>';
+        '<div class="sub">' + esc(e.titulo) + ' · ' + e.anotados + (e.anotados === 1 ? '\u00a0anotado' : '\u00a0anotados') +
+          (e.saldo ? ' · falta ' + plata(e.saldo) : '') + '</div></div>' +
+        // «$ 0» con alguien anotado parecía una deuda: es quien entra con un regalo o un pago anterior.
+        '<span class="importe">' + (!e.recaudado && !e.saldo && !e.porVencer && e.personas.length && e.personas.every(function (p) { return p.estadoPago === 'cubierto'; })
+          ? '<small>Cubierto</small>' : plata(e.recaudado)) +
+          (e.porVencer ? '<small>+ ' + plata(e.porVencer) + ' en cuotas</small>' : '') + '</span></div>';
     }).join('') || (vacias.length ? '' : '<div class="vacio">No hay ediciones vigentes.</div>');
 
     var pendientes = [];
@@ -1976,7 +2012,7 @@
         var suyos = todas.filter(function (x) { return x.e === e; });
         if (!suyos.length) return '';
         return '<details class="gente-grupo" data-gente="' + esc(e.id) + '"' + (GENTE_ABIERTA[e.id] ? ' open' : '') + '><summary><span>' +
-          esc(e.titulo) + (e.subtitulo ? '<small>' + esc(fechaLinda(e.subtitulo)) + '</small>' : '') + '</span><b>' + suyos.length + ' ▾</b></summary>' + suyos.map(fila).join('') + '</details>';
+          esc(e.titulo) + (e.subtitulo ? '<small>' + esc(fechaLinda(e.subtitulo)) + '</small>' : '') + '</span><b>' + suyos.length + FLECHA + '</b></summary>' + suyos.map(fila).join('') + '</details>';
       }).join('');
     };
     var vienen = porGrupo(porFecha(DATOS.ediciones.filter(function (e) { return e.vigente; })));
@@ -2063,9 +2099,15 @@
    * «04/02/2027» → «jue 4 de febrero», como en Hoy. El año va solo en lo que ya pasó
    * otro año. Lo que no es una fecha («Marzo 2027 (Jueves 10-12h)») queda igual.
    */
+  /** «Marzo 2027 (Jueves 10-12h)» → «Marzo · Jueves 10-12h». El año queda si ya pasó otro año. */
+  function cursoLindo(t) {
+    var m = /^([a-záéíóú]+)(?: (\d{4}))? \(([^()]+)\)$/i.exec(String(t || ''));
+    if (!m) return String(t || '');
+    return m[1] + (m[2] && Number(m[2]) < new Date().getFullYear() ? ' ' + m[2] : '') + ' · ' + m[3];
+  }
   function fechaLinda(t) {
     var f = diaDeTexto(t);
-    if (!f) return String(t || '');
+    if (!f) return cursoLindo(t);
     var hoy = hoyAMedianoche();
     return DIAS_SEMANA[f.getDay()] + ' ' + f.getDate() + ' de ' + MESES_LARGOS[f.getMonth()] +
       (f < hoy && f.getFullYear() !== hoy.getFullYear() ? ' de ' + f.getFullYear() : '');
@@ -2183,7 +2225,8 @@
     var cuando = cuandoDeTarea(x.dia, x.hora);
     var partes = [];
     // Debajo del título «Hoy (10)» cada renglón repetía «hoy».
-    if (cuando.texto && !(x.enHoy && cuando.texto === 'hoy')) partes.push(esc(cuando.texto));
+    // Ni «atrasado» en cada renglón debajo de «Atrasadas (23)»: ahí alcanza con el día.
+    if (cuando.texto && !(x.enHoy && cuando.texto === 'hoy')) partes.push(esc(x.enAtrasadas ? cuando.texto.replace(/^atrasado /, '') : cuando.texto));
     if (x.importante) partes.push('<span class="imp">importante</span>');
     var abierta = esToDo && MOVIENDO === x.id;
     if (cuando.ya && esToDo) partes.push('<u>cambiar día</u>');
@@ -2260,7 +2303,7 @@
     } else {
       if (td.error) html += '<div class="tarea-mal">' + esc(td.error) + '</div>';
       var fila = function (t) {
-        return filaDeTarea({ tipo: 'todo', id: t.id, titulo: t.titulo, dia: t.vence, hora: '', importante: t.importance === 'high', enHoy: g.hoy.indexOf(t) !== -1 });
+        return filaDeTarea({ tipo: 'todo', id: t.id, titulo: t.titulo, dia: t.vence, hora: '', importante: t.importance === 'high', enHoy: g.hoy.indexOf(t) !== -1, enAtrasadas: g.atrasadas.indexOf(t) !== -1 });
       };
       var g = gruposDelToDo(td.tareas);
       resto = td.tareas.filter(function (t) { return !esDelToDoParaAhora(t); });
